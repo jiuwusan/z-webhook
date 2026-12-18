@@ -1,0 +1,23 @@
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import type { DataSourceOptions } from 'typeorm';
+import { InitializeSchema1797577200000 } from './migrations/1797577200000_initialize_schema';
+
+/** 准备数据库目录，并通过显式迁移管理 SQLite 结构。 */
+export function databaseOptions(path = process.env.DATABASE_PATH ?? 'data/z-webhook.sqlite'): DataSourceOptions {
+  if (!path.trim()) {
+    throw new Error('DATABASE_PATH 必须是有效的文件路径');
+  }
+
+  const database = resolve(path);
+  mkdirSync(dirname(database), { recursive: true });
+
+  return {
+    type: 'better-sqlite3',
+    database,
+    enableWAL: true,
+    migrations: [InitializeSchema1797577200000],
+    migrationsRun: true,
+    synchronize: false,
+  };
+}

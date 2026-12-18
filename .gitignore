@@ -83,6 +83,9 @@ out
 dist
 .output
 
+# Local SQLite data
+/data/
+
 # NitroJS
 .nitro/
 
