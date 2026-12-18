@@ -8,39 +8,8 @@ let deletingChannel;
 let deleteConfirmed = false;
 let listVersion = 0;
 
-function setFeedback(id, message, error = false) {
-  element(id).classList.toggle('error', error);
-  showMessage(id, message);
-}
-
-function selectAdminPanel(channels) {
-  element('channels-panel').hidden = !channels;
-  element('overview-panel').hidden = channels;
-  element(channels ? 'nav-channels' : 'nav-overview').setAttribute('aria-current', 'page');
-  element(channels ? 'nav-overview' : 'nav-channels').removeAttribute('aria-current');
-}
-
-async function channelApi(path = '', method = 'GET', data) {
-  const result = await callApi('/api/channels' + path, method, data);
-  if (result.code === 1401) {
-    showView('login');
-    showMessage('form-error', '会话已失效，请重新登录。');
-  }
-  return result;
-}
-
-function makeNode(tag, text, className) {
-  const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  if (className) node.className = className;
-  return node;
-}
-
-function makeButton(text, action) {
-  const button = makeNode('button', text, 'secondary');
-  button.type = 'button';
-  button.addEventListener('click', action);
-  return button;
+function channelApi(path = '', method = 'GET', data) {
+  return callAdminApi('/api/channels' + path, method, data);
 }
 
 function channelCard(channel) {
@@ -191,9 +160,8 @@ element('delete-channel').addEventListener('click', async () => {
   }
 });
 
-element('nav-overview').addEventListener('click', () => selectAdminPanel(false));
 element('nav-channels').addEventListener('click', () => {
-  selectAdminPanel(true);
+  selectAdminPanel('channels');
   setFeedback('channels-feedback', '');
   void loadChannels();
 });
@@ -204,12 +172,8 @@ channelEditor.addEventListener('close', () => {
   element('channel-form').reset();
   editingChannel = undefined;
 });
-for (const button of document.querySelectorAll('[data-close]')) {
-  button.addEventListener('click', () => element(button.dataset.close).close());
-}
 window.addEventListener('admin:signed-out', () => {
   ++listVersion;
   for (const dialog of [channelEditor, channelTest, channelDelete]) dialog.close();
   channelList.replaceChildren();
-  selectAdminPanel(false);
 });

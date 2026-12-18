@@ -4,6 +4,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AdminAuthController } from './controller/admin-auth.controller';
 import { ChannelController } from './controller/channel.controller';
 import { HealthController } from './controller/health.controller';
+import { NotificationController } from './controller/notification.controller';
+import { ProjectController } from './controller/project.controller';
 import { databaseOptions } from './database/database-options';
 import { ApiErrorFilter } from './middleware/api-error.filter';
 import { AdminGuard } from './middleware/admin.guard';
@@ -11,6 +13,9 @@ import { AdminAuthService } from './service/admin-auth.service';
 import { AdminSessions } from './service/admin-sessions';
 import { ChannelService } from './service/channel.service';
 import { HealthService } from './service/health.service';
+import { NotificationService } from './service/notification.service';
+import { ProjectRateLimit } from './service/project-rate-limit.service';
+import { ProjectService } from './service/project.service';
 import { WebhookDeliveryService } from './service/webhook-delivery.service';
 
 @Module({
@@ -19,9 +24,10 @@ import { WebhookDeliveryService } from './service/webhook-delivery.service';
       useFactory: () => ({ ...databaseOptions(), retryAttempts: 1 }),
     }),
   ],
-  controllers: [HealthController, AdminAuthController, ChannelController],
+  controllers: [HealthController, AdminAuthController, ChannelController, ProjectController, NotificationController],
   providers: [
     AdminAuthService, AdminSessions, AdminGuard, ChannelService, HealthService, WebhookDeliveryService,
+    ProjectRateLimit, ProjectService, NotificationService,
     { provide: APP_FILTER, useClass: ApiErrorFilter },
   ],
 })

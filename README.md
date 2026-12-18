@@ -1,6 +1,6 @@
 # Z Webhook
 
-Z Webhook 是基于 NestJS 和 SQLite 的统一消息通知服务。当前版本支持管理员初始化与登录、飞书和钉钉群机器人渠道管理、测试发送及健康检查。
+Z Webhook 是基于 NestJS 和 SQLite 的统一消息通知服务。当前版本支持飞书和钉钉群机器人渠道管理、API Key 管理及统一通知投递。
 
 ## 本地运行
 
@@ -36,6 +36,29 @@ pnpm start:dev
 | `POST /api/channels/:id/test` | 向启用渠道发送测试消息，可传 JSON `content`。结果在 `data.ok`，失败时可读 `data.reason`。 |
 
 这些接口使用管理员会话，写请求须同时携带 `X-Webhook-Request: 1`。
+
+## 接入项目与通知 API
+
+登录后台后，打开「接入项目」，创建项目并绑定至少一个渠道。「按优先级发送」从首个启用渠道开始，失败或超时后尝试下一个，成功后停止。「全部发送」并发向每个已绑定且启用的渠道投递一次。
+
+项目标识使用 1–64 位小写字母、数字、连字符或下划线，首位为字母或数字。完整 API Key 只在创建或重置时展示，重置后旧 Key 立即失效。编辑顺序、切换投递模式和启停项目可继续使用现有 Key。
+
+| 接口 | 功能 |
+| --- | --- |
+| `GET/POST /api/apps`、`PUT/DELETE /api/apps/:id` | 管理项目。写入时提交名称、标识、启用状态、投递模式及有序的 `channelIds`。 |
+| `POST /api/apps/:id/reset-key` | 生成新 Key，保留原渠道绑定和投递模式。 |
+| `GET /api/v1/channels` | 持 Key 查看绑定渠道、优先级、启用状态及模式。 |
+| `POST /api/v1/notify` | 持 Key 发送通知。只接受 `content`、`title` 和 `format`，传入渠道、投递模式或查询参数会返回业务码 `1400`。 |
+
+```http
+POST /api/v1/notify
+Authorization: Bearer <API_KEY>
+Content-Type: application/json
+
+{"title":"下载完成","content":"媒体文件已入库","format":"text"}
+```
+
+返回中的 `attempted` 与 `succeeded` 分别为实际尝试和成功次数，`results` 按配置优先级给出逐渠道结果。通知接口默认每项目每分钟最多 60 次，实际尝试的投递以同一 `requestId` 写入 SQLite。
 
 ## 后端目录
 

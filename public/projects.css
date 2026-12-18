@@ -1,0 +1,16 @@
+.routing-field { min-width: 0; margin: 0; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
+.routing-field legend { padding: 0 5px; font-size: .94rem; font-weight: 650; }
+.routing-field .checkbox { min-height: 33px; }
+.route-order { margin: 8px 0 0; padding-left: 1.6rem; }
+.route-order li { padding: 4px 0; }
+.route-order-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.route-order-row span { overflow-wrap: anywhere; }
+.route-order-actions { display: flex; gap: 5px; }
+.route-order-actions button { min-height: 36px; font-size: .85rem; }
+.project-routes { margin: 8px 0 0; padding-left: 1.2rem; }
+.project-routes li { margin-top: 3px; overflow-wrap: anywhere; }
+#project-key .channel-actions { margin-top: 14px; }
+#key-feedback { margin: 10px 0 0; }
+.key-example { margin-top: 12px; font-size: .88rem; }
+.key-example summary { color: var(--accent); cursor: pointer; }
+.key-example pre { padding: 10px; overflow: auto; background: #f3f6fa; border-radius: 8px; }

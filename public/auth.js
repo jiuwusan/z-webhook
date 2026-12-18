@@ -4,13 +4,42 @@ const username = element('username');
 const password = element('password');
 const submit = element('submit');
 const logout = element('logout');
+const adminPanels = ['overview', 'channels', 'projects'];
 let view = 'loading';
 let checkingSession = false;
+
+function selectAdminPanel(active) {
+  for (const panel of adminPanels) {
+    element(panel + '-panel').hidden = panel !== active;
+    const button = element('nav-' + panel);
+    if (panel === active) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
+}
 
 function showMessage(id, message) {
   const target = element(id);
   target.textContent = message;
   target.hidden = !message;
+}
+
+function setFeedback(id, message, error = false) {
+  element(id).classList.toggle('error', error);
+  showMessage(id, message);
+}
+
+function makeNode(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function makeButton(text, action) {
+  const button = makeNode('button', text, 'secondary');
+  button.type = 'button';
+  button.addEventListener('click', action);
+  return button;
 }
 
 function showView(next, user) {
@@ -22,7 +51,10 @@ function showView(next, user) {
   element('dashboard').hidden = !authenticated;
   element('account').hidden = !authenticated;
   element('username-label').textContent = authenticated ? user.username : '';
-  if (leavingDashboard) window.dispatchEvent(new Event('admin:signed-out'));
+  if (leavingDashboard) {
+    window.dispatchEvent(new Event('admin:signed-out'));
+    selectAdminPanel('overview');
+  }
   showMessage('form-error', '');
   showMessage('dashboard-error', '');
   if (view === 'loading' || authenticated) return;
@@ -46,6 +78,15 @@ async function callApi(path, method = 'GET', data) {
   const response = await fetch(path, options);
   if (!response.ok) throw new Error('无法连接服务，请稍后重试');
   return response.json();
+}
+
+async function callAdminApi(path, method = 'GET', data) {
+  const result = await callApi(path, method, data);
+  if (result.code === 1401) {
+    showView('login');
+    showMessage('form-error', '会话已失效，请重新登录。');
+  }
+  return result;
 }
 
 async function loadPage() {
@@ -126,6 +167,10 @@ async function refreshSession() {
 }
 
 element('retry').addEventListener('click', loadPage);
+element('nav-overview').addEventListener('click', () => selectAdminPanel('overview'));
+for (const button of document.querySelectorAll('[data-close]')) {
+  button.addEventListener('click', () => element(button.dataset.close).close());
+}
 window.addEventListener('focus', refreshSession);
 window.setInterval(refreshSession, 30_000);
 loadPage();
