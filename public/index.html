@@ -140,8 +140,12 @@
             <div class="channels-heading"><h1 id="settings-title">系统设置</h1></div>
             <div class="settings-grid">
               <section class="card operations-card">
-                <h2>记录与限流</h2>
+                <h2>通知与记录</h2>
                 <form id="settings-form">
+                  <label class="field">消息前缀
+                    <input id="message-prefix" type="text" maxlength="64" placeholder="不添加前缀">
+                    <span class="hint">适用于所有渠道。机器人启用关键词校验时，请让前缀包含对应关键词。留空关闭。</span>
+                  </label>
                   <label class="field">记录保留天数
                     <input type="number" id="retention-days" min="7" max="180" required>
                     <span class="hint">服务启动时及每小时清理过期记录。</span>
@@ -207,7 +211,7 @@
     <form id="test-form">
       <label class="field">测试内容
         <textarea id="test-content" rows="3" maxlength="4000" required></textarea>
-        <span class="hint">如果机器人设置了关键词，请在内容中包含关键词。</span>
+        <span class="hint">如果系统前缀未包含机器人要求的关键词，请在测试内容中补充。</span>
       </label>
       <p id="test-result" class="channel-feedback" role="status" hidden></p>
       <div class="channel-actions">

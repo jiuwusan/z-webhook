@@ -133,7 +133,7 @@
           <tbody>
             <tr><th scope="row">本地开发</th><td>与 z-media-workflow 对齐 Node.js 22 和 pnpm 12.26.0。提交 <code>pnpm-lock.yaml</code>，使用 <code>pnpm install --frozen-lockfile</code> 安装，<code>pnpm start:dev</code> 启动。访问地址为 <code>http://localhost:9000</code>。</td></tr>
             <tr><th scope="row">镜像构建</th><td>采用多阶段 Dockerfile。构建和运行阶段使用相同的 Node.js 22 Debian slim 基础镜像，为目标 Linux 架构安装 <code>better-sqlite3</code>。运行镜像包含编译产物、管理页面静态资源、数据库迁移和生产依赖，使用非 root 用户直接运行 NestJS 单进程。</td></tr>
-            <tr><th scope="row">构建验收与发布</th><td>GitHub Actions 构建 Linux amd64 镜像，镜像构建执行静态检查、编译和测试。容器验收覆盖端口 <code>9000</code>、非 root 运行、数据卷持久化及同网络访问。在 <code>master</code> 手动勾选发布后，验收通过的镜像以 <code>latest</code> 和提交 SHA 标签发布到 <code>jiuwusan/z-webhook</code>。生产 Compose 默认拉取 <code>latest</code>，可通过 <code>IMAGE_TAG</code> 固定到已发布的提交 SHA。</td></tr>
+            <tr><th scope="row">构建验收与发布</th><td>GitHub Actions 构建 Linux amd64 镜像，镜像构建执行静态检查、编译和测试。容器验收覆盖端口 <code>9000</code>、非 root 运行、数据卷持久化及同网络访问。推送 <code>master</code> 并通过验收后自动向 <code>jiuwusan/z-webhook</code> 发布 <code>latest</code> 和提交 SHA 标签。PR 只执行构建验收，手动补发可在 <code>master</code> 勾选 <code>publish</code>。生产 Compose 默认拉取 <code>latest</code>，可通过 <code>IMAGE_TAG</code> 固定到已发布的提交 SHA。</td></tr>
             <tr><th scope="row">Compose 与数据卷</th><td>单服务 <code>z-webhook</code>，挂载持久卷到 <code>/app/data</code>，数据库位于 <code>/app/data/z-webhook.sqlite</code>。启动时完成迁移后才对外提供服务。健康检查访问容器内 <code>9000</code> 端口的 <code>/api/health</code>，并验证响应中的业务状态。</td></tr>
             <tr><th scope="row">升级与回退</th><td>升级前取得一致的 SQLite 备份，部署新标签后检查服务和现有配置。回退时切回上一镜像标签；旧版本与新结构不兼容时，从升级前的备份恢复。</td></tr>
           </tbody>
@@ -216,7 +216,7 @@ Content-Type: application/json
             <tr><th scope="row"><code>POST /api/apps/:id/reveal-key</code></th><td>允许管理员获取并复制指定项目当前的 App Key。</td></tr>
             <tr><th scope="row"><code>GET /api/logs</code>、<code>GET /api/logs/:id</code>、<code>POST /api/logs/:id/resend</code></th><td>分页筛选、查询详情、对失败记录手动重发。重发沿用原渠道的当前配置，原渠道须启用，投递结果单独记录。</td></tr>
             <tr><th scope="row"><code>GET /api/overview</code></th><td>按服务部署时区的自然日统计投递量与成功率，返回渠道数、接入项目数及最近 10 条失败记录。</td></tr>
-            <tr><th scope="row"><code>GET/PUT /api/settings</code>、<code>PUT /api/auth/password</code></th><td>管理记录保留天数和项目限流阈值；修改密码须验证当前密码，成功后撤销旧管理员会话。</td></tr>
+            <tr><th scope="row"><code>GET/PUT /api/settings</code>、<code>PUT /api/auth/password</code></th><td>管理全局消息前缀、记录保留天数和项目限流阈值。修改密码须验证当前密码，成功后撤销旧管理员会话。</td></tr>
             <tr><th scope="row"><code>GET /api/health</code></th><td>公开健康检查（容器探针与冒烟验证）</td></tr>
           </tbody>
         </table>
@@ -298,7 +298,7 @@ Content-Type: application/json
           <tbody>
             <tr><th scope="row">初始化 / 登录</th><td>首次进入创建管理员（密码 8–128 位，含字母与数字）；之后进入登录页，错误提示「账号或密码错误」</td></tr>
             <tr><th scope="row">概览</th><td>今日发送量、成功率、渠道数、接入项目数；最近 10 条失败记录</td></tr>
-            <tr><th scope="row">系统设置</th><td>发送记录保留天数（7–180，默认 30）、每项目每分钟限流（默认 60）、修改管理员密码</td></tr>
+            <tr><th scope="row">系统设置</th><td>全局消息前缀（默认 <code>【Z Webhook】</code>，留空关闭）、发送记录保留天数（7–180，默认 30）、每项目每分钟限流（默认 60）、修改管理员密码</td></tr>
             <tr><th scope="row">空状态</th><td>无渠道时引导「新增渠道」；无项目时引导「新增项目」；无记录时提示调用示例</td></tr>
           </tbody>
         </table>

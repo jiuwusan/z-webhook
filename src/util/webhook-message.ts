@@ -5,12 +5,14 @@ const labels = { feishu: '飞书', dingtalk: '钉钉' };
 
 /** 构建两种群机器人协议的消息体和签名，URL 参数由 URLSearchParams 编码。 */
 export function buildWebhookPayload(
-  type: ChannelType, target: URL, message: NotificationMessage, secret: string | null, now = Date.now(),
+  type: ChannelType, target: URL, message: NotificationMessage, secret: string | null, prefix: string, now = Date.now(),
 ): Record<string, unknown> {
   const title = message.title?.trim();
   const content = message.content.trim();
-  const text = title ? `${title}\n${content}` : content;
-  const heading = title || 'Z Webhook 通知';
+  const originalText = title ? `${title}\n${content}` : content;
+  const text = prefix && !originalText.startsWith(prefix) ? `${prefix} ${originalText}` : originalText;
+  const originalHeading = title || '通知';
+  const heading = prefix && !originalHeading.startsWith(prefix) ? `${prefix} ${originalHeading}` : originalHeading;
   if (type === 'feishu') {
     const payload: Record<string, unknown> = message.format === 'markdown'
       ? {
@@ -36,7 +38,7 @@ export function buildWebhookPayload(
     target.searchParams.set('sign', sign);
   }
   return message.format === 'markdown'
-    ? { msgtype: 'markdown', markdown: { title: heading, text: title ? `### ${title}\n\n${content}` : content } }
+    ? { msgtype: 'markdown', markdown: { title: heading, text: title || prefix ? `### ${heading}\n\n${content}` : content } }
     : { msgtype: 'text', text: { content: text } };
 }
 

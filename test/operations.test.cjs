@@ -74,10 +74,12 @@ test('管理员查询、重发、统计和设置由 HTTP 接口贯通，过期�
     await request('/auth/login', 'POST', admin, { Cookie: '' });
     assert.notEqual(cookie, oldSession);
 
-    assert.deepEqual((await request('/settings')).data, { retentionDays: 30, requestsPerMinute: 60 });
+    assert.deepEqual((await request('/settings')).data, { retentionDays: 30, requestsPerMinute: 60, messagePrefix: '【Z Webhook】' });
     assert.equal((await request('/settings', 'PUT', { retentionDays: 6, requestsPerMinute: 2 })).code, 1400);
-    assert.deepEqual((await request('/settings', 'PUT', { retentionDays: 7, requestsPerMinute: 1 })).data,
-      { retentionDays: 7, requestsPerMinute: 1 });
+    const settings = { retentionDays: 7, requestsPerMinute: 1, messagePrefix: '【媒体服务】' };
+    assert.equal((await request('/settings', 'PUT', { ...settings, messagePrefix: '第一行\n第二行' })).code, 1400);
+    assert.equal((await request('/settings', 'PUT', { ...settings, messagePrefix: 'a'.repeat(65) })).code, 1400);
+    assert.deepEqual((await request('/settings', 'PUT', settings)).data, settings);
     assert.equal((await request('/logs?from=2026-02-30T00:00:00Z')).code, 1400);
     assert.equal((await request('/logs?pageSize=101')).code, 1400);
 
@@ -91,6 +93,7 @@ test('管理员查询、重发、统计和设置由 HTTP 接口贯通，过期�
     const auth = { Authorization: 'Bearer ' + project.apiKey };
     const notification = (await request('/v1/notify', 'POST', { title: '告警', content: '保留原正文', format: 'markdown' }, auth)).data;
     assert.equal(notification.succeeded, 0);
+    assert.equal(JSON.parse(upstream.mock.calls[0].arguments[1].body).card.header.title.content, '【媒体服务】 告警');
     assert.equal((await request('/v1/notify', 'POST', { content: '被限流' }, auth)).code, 1429);
 
     const filtered = (await request(`/logs?projectId=${project.id}&channelId=${channel.id}&result=failure&page=1&pageSize=1`)).data;
@@ -103,13 +106,19 @@ test('管理员查询、重发、统计和设置由 HTTP 接口贯通，过期�
     assert.equal(details.projectName, '媒体项目');
     assert.match(details.reason, /19021/);
     assert.equal((await request('/logs/' + failure.id + '/resend', 'POST', { requestId: 'different' })).code, 1409);
+    const retrySettings = { ...settings, messagePrefix: '【统一通知】' };
+    assert.equal((await request('/settings', 'PUT', retrySettings)).code, 200);
+    assert.deepEqual((await request('/settings', 'PUT', { retentionDays: 7, requestsPerMinute: 1 })).data, retrySettings);
     upstream.mock.mockImplementation(async () => Response.json({ code: 0 }));
     const resent = (await request('/logs/' + failure.id + '/resend', 'POST', { requestId: failure.requestId })).data;
     assert.equal(resent.ok, true);
     assert.equal((await request('/logs/' + resent.logId)).data.retryOf, failure.id);
     assert.equal((await request('/logs/' + resent.logId + '/resend', 'POST', {})).code, 1409);
-    assert.match(upstream.mock.calls[1].arguments[1].body, /保留原正文/);
+    const retryCard = JSON.parse(upstream.mock.calls[1].arguments[1].body).card;
+    assert.equal(retryCard.header.title.content, '【统一通知】 告警');
+    assert.equal(retryCard.elements[0].content, '保留原正文');
     assert.equal((await request('/channels/' + channel.id + '/test', 'POST', {})).data.ok, true);
+    assert.match(JSON.parse(upstream.mock.calls[2].arguments[1].body).content.text, /^【统一通知】 测试通知/);
 
     const overview = (await request('/overview')).data;
     assert.deepEqual([overview.attempted, overview.succeeded, overview.channels, overview.projects], [3, 2, 1, 1]);
@@ -158,7 +167,7 @@ test('管理员查询、重发、统计和设置由 HTTP 接口贯通，过期�
     const reopened = app.get(DataSource);
     assert.deepEqual(await reopened.query("SELECT id FROM send_logs WHERE request_id = 'expired-on-start'"), []);
     assert.equal((await reopened.query("SELECT value FROM system_configs WHERE name = 'notification.settings'"))[0].value,
-      JSON.stringify({ retentionDays: 7, requestsPerMinute: 1 }));
+      JSON.stringify(retrySettings));
   } finally {
     try {
       await app?.close();

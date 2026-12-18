@@ -69,10 +69,12 @@ Content-Type: application/json
 | `GET /api/logs` | 支持 `projectId`、`channelId`、`result`（`success` / `failure`）、`from`、`to`、`page` 和 `pageSize`。时间使用 UTC ISO 格式，起始包含、结束排除。 |
 | `GET /api/logs/:id`、`POST /api/logs/:id/resend` | 读取详情和重发失败记录。重发可提交原始 `requestId` 校验记录身份。 |
 | `GET /api/overview` | 今日统计和最近十条失败记录。 |
-| `GET/PUT /api/settings` | 读取或更新记录保留天数 `retentionDays` 和每项目每分钟限流 `requestsPerMinute`。 |
+| `GET/PUT /api/settings` | 读取或更新记录保留天数 `retentionDays`、每项目每分钟限流 `requestsPerMinute` 和全局消息前缀 `messagePrefix`。 |
 | `PUT /api/auth/password` | 提交 `currentPassword` 和 `newPassword` 修改密码；成功后所有旧管理员会话失效。 |
 
 保留天数默认 30 天，可设置为 7–180 天。服务启动时和此后每小时清理一次。调整限流后，下一次通知立即采用新阈值，保留当分钟已用额度。
+
+消息前缀默认是 `【Z Webhook】`，在「系统设置 → 通知与记录」修改，留空关闭。正式通知、渠道测试和重发使用当前前缀。飞书和钉钉机器人启用关键词校验时，可配置 `Z Webhook`，也可以使用自定义前缀包含的关键词。
 
 ## 后端目录
 
@@ -124,6 +126,6 @@ docker build --platform linux/amd64 -t jiuwusan/z-webhook:local .
 IMAGE_TAG=local docker compose up -d --pull never --wait
 ```
 
-GitHub Actions 在 PR、`master` 推送及手动触发时构建 Linux amd64 镜像。镜像构建包含静态检查、TypeScript 编译和自动化测试。容器验收检查默认端口、非 root 运行、SQLite 写入、注入端口后重建仍保留数据以及同网络的健康检查。
+GitHub Actions 在 PR、`master` 推送及手动触发时构建 Linux amd64 镜像。镜像构建包含静态检查、TypeScript 编译和自动化测试。容器验收检查端口 `9000`、非 root 运行、SQLite 写入、重建后的数据保留和同网络的健康检查。
 
-在 `master` 手动运行工作流并勾选 `publish`，通过验收后会使用仓库 Secret `DOCKERHUB_TOKEN` 发布同一个镜像的 `latest` 和完整提交 SHA 标签。推送分支和 PR 只执行构建验收。
+推送到 `master` 后，GitHub Actions 在容器验收通过时自动使用仓库 Secret `DOCKERHUB_TOKEN` 发布镜像，`latest` 和完整提交 SHA 指向同一个镜像。PR 只执行构建验收。需要手动补发时，可在 `master` 上运行工作流并勾选 `publish`。

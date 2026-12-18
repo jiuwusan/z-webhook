@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { ChannelRow, DeliveryResult, NotificationMessage } from '../model/channel.model';
 import { webhookTarget } from '../util/channel-request';
 import { buildWebhookPayload, webhookResult } from '../util/webhook-message';
+import { SettingsService } from './settings.service';
 
 const timeoutMs = 10_000;
 const maxResponseBytes = 16_384;
@@ -27,6 +28,8 @@ async function readJson(response: Response): Promise<unknown> {
 
 @Injectable()
 export class WebhookDeliveryService {
+  constructor(private readonly settings: SettingsService) {}
+
   /** 以固定超时发送单条消息，响应和异常均经过脱敏。 */
   async send(channel: Pick<ChannelRow, 'type' | 'webhook_url' | 'secret'>, message: NotificationMessage): Promise<DeliveryResult> {
     let target: URL;
@@ -36,7 +39,8 @@ export class WebhookDeliveryService {
       return { ok: false, reason: 'Webhook 地址格式无效' };
     }
 
-    const body = buildWebhookPayload(channel.type, target, message, channel.secret);
+    const { messagePrefix } = this.settings.read();
+    const body = buildWebhookPayload(channel.type, target, message, channel.secret, messagePrefix);
     const signal = AbortSignal.timeout(timeoutMs);
     try {
       const response = await fetch(target, {

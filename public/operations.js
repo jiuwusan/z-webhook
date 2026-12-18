@@ -193,6 +193,7 @@ async function loadSettings() {
     if (result.code !== 200) throw new Error(result.message);
     element('retention-days').value = result.data.retentionDays;
     element('requests-per-minute').value = result.data.requestsPerMinute;
+    element('message-prefix').value = result.data.messagePrefix;
     element('save-settings').disabled = false;
   } catch (error) {
     if (version === settingsVersion) setFeedback('settings-feedback', error.message || '无法读取系统设置。', true);
@@ -209,9 +210,11 @@ element('settings-form').addEventListener('submit', async (event) => {
     const result = await callAdminApi('/api/settings', 'PUT', {
       retentionDays: element('retention-days').valueAsNumber,
       requestsPerMinute: element('requests-per-minute').valueAsNumber,
+      messagePrefix: element('message-prefix').value,
     });
     if (version !== settingsVersion) return;
     if (result.code !== 200) throw new Error(result.message);
+    element('message-prefix').value = result.data.messagePrefix;
     setFeedback('settings-feedback', '设置已保存。');
   } catch (error) {
     if (version === settingsVersion) setFeedback('settings-feedback', error.message || '保存失败，请重试。', true);

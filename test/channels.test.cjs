@@ -15,7 +15,7 @@ const feishu = { type: 'feishu', webhook_url: 'https://open.feishu.cn/open-apis/
 const dingtalk = { type: 'dingtalk', webhook_url: 'https://oapi.dingtalk.com/robot/send?access_token=demo-token', secret: 'test-secret' };
 
 test('飞书与钉钉发送使用各自的消息格式和 HMAC 签名，拒绝重定向', async (context) => {
-  const send = new WebhookDeliveryService();
+  const send = new WebhookDeliveryService({ read: () => ({ messagePrefix: '【Z Webhook】' }) });
   const message = { title: '发布', content: '测试消息', format: 'markdown' };
   const now = 1797577200456;
   context.mock.method(Date, 'now', () => now);
@@ -31,7 +31,7 @@ test('飞书与钉钉发送使用各自的消息格式和 HMAC 签名，拒绝�
   assert.deepEqual(JSON.parse(options.body), {
     msg_type: 'interactive',
     card: {
-      header: { title: { tag: 'plain_text', content: '发布' } },
+      header: { title: { tag: 'plain_text', content: '【Z Webhook】 发布' } },
       elements: [{ tag: 'markdown', content: '测试消息' }],
     },
     timestamp: seconds,
@@ -43,14 +43,22 @@ test('飞书与钉钉发送使用各自的消息格式和 HMAC 签名，拒绝�
   const [dingTarget, dingOptions] = fetchMock.mock.calls[1].arguments;
   assert.equal(dingTarget.searchParams.get('timestamp'), String(now));
   assert.equal(dingTarget.searchParams.get('sign'), createHmac('sha256', dingtalk.secret).update(now + '\n' + dingtalk.secret).digest('base64'));
-  assert.deepEqual(JSON.parse(dingOptions.body), { msgtype: 'markdown', markdown: { title: '发布', text: '### 发布\n\n测试消息' } });
+  assert.deepEqual(JSON.parse(dingOptions.body), {
+    msgtype: 'markdown', markdown: { title: '【Z Webhook】 发布', text: '### 【Z Webhook】 发布\n\n测试消息' },
+  });
+
+  await send.send(dingtalk, { content: '测试消息' });
+  assert.equal(JSON.parse(fetchMock.mock.calls[2].arguments[1].body).text.content, '【Z Webhook】 测试消息');
+  await send.send(dingtalk, { content: '【Z Webhook】 测试消息' });
+  assert.equal(JSON.parse(fetchMock.mock.calls[3].arguments[1].body).text.content, '【Z Webhook】 测试消息');
 });
 
 test('投递失败结果只包含脱敏业务码、HTTP 状态或超时信息', async (context) => {
-  const send = new WebhookDeliveryService();
+  const send = new WebhookDeliveryService({ read: () => ({ messagePrefix: '' }) });
   const message = { content: '测试' };
   const fetchMock = context.mock.method(globalThis, 'fetch', async () => Response.json({ StatusCode: 0 }));
   assert.deepEqual(await send.send(feishu, message), { ok: true });
+  assert.equal(JSON.parse(fetchMock.mock.calls[0].arguments[1].body).content.text, '测试');
   fetchMock.mock.mockImplementation(async () => Response.json({ errcode: 310000, errmsg: 'test-secret demo-token' }));
   assert.deepEqual(await send.send(dingtalk, message), { ok: false, reason: '钉钉返回发送失败（业务码 310000）' });
   fetchMock.mock.mockImplementation(async () => new Response('bad gateway', { status: 502 }));

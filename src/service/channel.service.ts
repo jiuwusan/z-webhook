@@ -79,7 +79,7 @@ export class ChannelService {
   async test(id: number, content: string) {
     const channel = await this.channel(id);
     if (!channel.enabled) throw new ApiError(1409, '请先启用渠道');
-    const { result } = await this.delivery.send(randomUUID(), channel, { title: 'Z Webhook 测试通知', content });
+    const { result } = await this.delivery.send(randomUUID(), channel, { title: '测试通知', content });
     return { ...result, sentAt: new Date().toISOString() };
   }
 
