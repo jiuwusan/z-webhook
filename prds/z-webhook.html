@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Z Webhook 需求规格</title>
+  <style>
+    :root { --ink: #1f2133; --muted: #5d6075; --line: #e3e3ec; --tint: #f3f4fb; --accent: #4f46b8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #eef0f6; color: var(--ink); font: 15px/1.7 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .document { max-width: 1040px; margin: 32px auto; background: #fff; border-radius: 16px; box-shadow: 0 8px 30px rgba(30, 30, 60, .06); overflow: hidden; }
+    header, nav, main { padding-inline: 44px; }
+    header { padding-block: 34px 18px; border-bottom: 1px solid var(--line); }
+    header h1 { margin: .2rem 0 .5rem; font-size: 1.9rem; }
+    .meta { margin: 0; color: var(--muted); font-size: .85rem; }
+    nav { display: flex; flex-wrap: wrap; gap: 6px 18px; padding-block: 12px; border-bottom: 1px solid var(--line); font-size: .9rem; }
+    nav a { color: var(--accent); text-decoration: none; }
+    main { padding-block: 10px 40px; }
+    section { margin-top: 28px; }
+    h2 { margin: 0 0 .7rem; font-size: 1.3rem; }
+    h3 { margin: 1.2rem 0 .5rem; font-size: 1.05rem; }
+    .table-wrap { overflow-x: auto; margin: .8rem 0; }
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    th, td { border-bottom: 1px solid var(--line); padding: .55rem .7rem; text-align: left; vertical-align: top; }
+    thead th { background: var(--tint); }
+    tbody th { font-weight: 620; white-space: nowrap; }
+    code, pre { font-family: ui-monospace, Consolas, monospace; }
+    code { color: var(--accent); font-size: .92em; }
+    pre { margin: .6rem 0; padding: 12px 14px; border-radius: 10px; background: #1f2133; color: #e8e8f3; font-size: .82rem; overflow-x: auto; }
+    .rule { margin: 1rem 0; padding: .6rem .9rem; background: var(--tint); border-left: 3px solid var(--accent); }
+    .screen { margin: 0 0 1.1rem; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: #f7f7fb; font-size: .86rem; }
+    .screen figcaption { margin-top: 12px; color: var(--muted); font-size: .83rem; }
+    .app { display: grid; grid-template-columns: 150px minmax(0, 1fr); border: 1px solid var(--line); border-radius: 10px; background: #fff; overflow: hidden; }
+    .app-side { padding: 12px; border-right: 1px solid var(--line); background: #fbfbfe; }
+    .app-side p { margin: 0 0 6px; padding: 4px 8px; border-radius: 6px; }
+    .app-side .on { background: #e6e4fb; color: var(--accent); font-weight: 600; }
+    .app-main { padding: 14px 16px; min-width: 0; }
+    .app-main h4 { margin: 0 0 10px; font-size: 1.05rem; display: flex; justify-content: space-between; align-items: center; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .card { padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+    .card b { display: block; margin-bottom: 4px; }
+    .tag { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: .78rem; font-weight: 600; }
+    .ok { background: #e9f6ef; color: #19633f; }
+    .off { background: #ededf3; color: #56586e; }
+    .bad { background: #fceced; color: #9d3239; }
+    .btn { display: inline-block; padding: 2px 9px; border: 1px solid #dcdce8; border-radius: 6px; font-size: .78rem; font-weight: 600; }
+    .btn-primary { border-color: var(--accent); background: var(--accent); color: #fff; }
+    .muted { color: var(--muted); }
+    .mini td, .mini th { padding: .35rem .5rem; font-size: .8rem; }
+    @media (max-width: 680px) {
+      .document { margin: 0; border-radius: 0; }
+      header, nav, main { padding-inline: 18px; }
+      .app { grid-template-columns: 1fr; }
+      .app-side { display: none; }
+    }
+  </style>
+</head>
+<body>
+<article class="document">
+  <header>
+    <p class="meta">Z Webhook · 需求规格 · 2026-12-18 · 已确认</p>
+    <h1>Z Webhook 统一消息通知服务</h1>
+    <p>把各项目分散维护的飞书、钉钉等 Webhook 通知抽离为独立服务。管理员在一处维护通知渠道与接入项目，业务项目通过统一 HTTP 接口发送通知，无需保存各渠道的地址与签名密钥。</p>
+  </header>
+
+  <nav aria-label="文档目录">
+    <a href="#scope">范围与角色</a>
+    <a href="#arch">技术方案</a>
+    <a href="#deployment">构建与部署</a>
+    <a href="#data">数据与持久化</a>
+    <a href="#api">接口</a>
+    <a href="#design">页面设计</a>
+    <a href="#migration">z-media-workflow 接入</a>
+    <a href="#acceptance">验收标准</a>
+    <a href="#steps">开发步骤</a>
+  </nav>
+
+  <main>
+    <section id="scope">
+      <h2>范围与角色</h2>
+      <p>服务面向两类使用者：管理员通过 Web 管理界面维护配置、查看发送记录；接入项目（调用方）以 App Key 调用通知接口。普通用户与外部访客没有入口。</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">角色</th><th scope="col">认证方式</th><th scope="col">可执行操作</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">管理员</th><td>唯一管理员，用户名 + 密码登录，HttpOnly Cookie 会话</td><td>首次初始化管理员；管理通知渠道、接入项目与 App Key；发送测试消息；查看与筛选发送记录</td></tr>
+            <tr><th scope="row">接入项目</th><td><code>Authorization: Bearer &lt;AppKey&gt;</code></td><td>调用 <code>POST /api/v1/notify</code> 提交消息，由服务按该 Key 的配置投递；调用 <code>GET /api/v1/channels</code> 查看该 Key 的渠道配置</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h3>功能范围</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">模块</th><th scope="col">首版范围</th><th scope="col">暂不包含</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">通知渠道</th><td>飞书、钉钉群机器人 Webhook，可选签名密钥；同类型可建多个渠道（如「媒体通知群」「告警群」）；启用 / 停用；发送测试消息</td><td>企业微信、Bark、邮件等（渠道层预留扩展点，后续按需增加）</td></tr>
+            <tr><th scope="row">接入项目</th><td>创建 App Key 时选择一个或多个渠道，设置渠道优先级和投递模式。管理员可编辑这些配置；Key 仅在创建或重置时完整展示一次。</td><td>多管理员、细粒度角色</td></tr>
+            <tr><th scope="row">通知接口</th><td>调用方提交文本或 Markdown 消息；服务根据 App Key 配置按优先级依次投递，或并发发送到全部已选且启用的渠道；返回实际尝试的逐渠道结果。</td><td>模板管理、定时发送、@指定成员</td></tr>
+            <tr><th scope="row">发送记录</th><td>每次实际投递记录调用项目、渠道、标题、结果、失败原因和耗时；按项目 / 渠道 / 结果 / 时间筛选；默认保留 30 天自动清理。</td><td>后台自动重试队列</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="arch">
+      <h2>技术方案</h2>
+      <p>使用 NestJS + TypeScript 构建独立的消息投递服务，通用 API、管理 API 和管理页面由同一 Node.js 进程提供。服务依赖本地 SQLite，单容器即可运行。</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">层</th><th scope="col">选型</th><th scope="col">说明</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">后端</th><td>NestJS + TypeScript</td><td>开发和生产均监听 <code>0.0.0.0</code>，读取环境变量 <code>PORT</code>，默认使用 <code>3000</code></td></tr>
+            <tr><th scope="row">管理页面</th><td>由 NestJS 托管 HTML、CSS 和 JavaScript</td><td>管理页面与 API 同源，随服务一起部署</td></tr>
+            <tr><th scope="row">持久化</th><td>SQLite，使用 TypeORM 和 <code>better-sqlite3</code></td><td>数据库文件 <code>data/z-webhook.sqlite</code>，容器通过卷挂载持久化；启动时执行显式迁移，关闭自动结构同步，开启 WAL</td></tr>
+            <tr><th scope="row">会话与限流</th><td>进程内存</td><td>维护管理员会话、登录失败计数和项目接口限流计数；渠道授权和 App Key 校验直接查 SQLite</td></tr>
+            <tr><th scope="row">部署</th><td>Docker Compose，单容器单进程</td><td>开发和生产的默认端口映射均为 <code>3000:3000</code>。Compose 将 <code>PORT</code> 注入容器，并同步设置宿主机和容器端口</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="rule">
+        <strong>SQLite 选型依据</strong>。在同一事务内保存项目与渠道授权，并通过索引查询持续追加的发送记录。一个数据目录即可保存数据库及其 WAL 文件。
+      </div>
+      <div class="rule">
+        <strong>重启行为</strong>。服务重启后管理员需要重新登录，限流计数重新开始。渠道配置和 App Key 授权从 SQLite 恢复。首版采用单实例部署。
+      </div>
+      <div class="rule">
+        <strong>端口配置</strong>。在部署环境或 Compose 的 <code>.env</code> 中设置 <code>PORT</code>。例如 <code>PORT=3100</code> 时，服务监听 <code>3100</code>，Compose 映射为 <code>3100:3100</code>，容器健康检查和同网络调用地址也使用 <code>3100</code>。<code>PORT</code> 须为 1–65535 的整数，无效时启动失败并报告配置错误。
+      </div>
+    </section>
+
+    <section id="deployment">
+      <h2>构建与部署</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">环节</th><th scope="col">方案</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">本地开发</th><td>与 z-media-workflow 对齐 Node.js 22 和 pnpm 12.26.0。提交 <code>pnpm-lock.yaml</code>，使用 <code>pnpm install --frozen-lockfile</code> 安装，<code>pnpm start:dev</code> 启动。默认地址为 <code>http://localhost:3000</code>。</td></tr>
+            <tr><th scope="row">镜像构建</th><td>采用多阶段 Dockerfile。构建和运行阶段使用相同的 Node.js 22 Debian slim 基础镜像，为目标 Linux 架构安装 <code>better-sqlite3</code>。运行镜像包含编译产物、管理页面静态资源、数据库迁移和生产依赖，使用非 root 用户直接运行 NestJS 单进程。</td></tr>
+            <tr><th scope="row">构建验收与发布</th><td>GitHub Actions 执行 <code>pnpm lint</code>、<code>pnpm test</code>、<code>pnpm build</code>，构建镜像后以隔离数据卷启动，检查 SQLite 初始化和 <code>/api/health</code>。发布时将通过检查的镜像推送到 <code>jiuwusan/z-webhook</code>；生产 Compose 通过 <code>IMAGE_TAG</code> 选择明确的版本标签或提交标签。</td></tr>
+            <tr><th scope="row">Compose 与数据卷</th><td>单服务 <code>z-webhook</code>，挂载持久卷到 <code>/app/data</code>，数据库位于 <code>/app/data/z-webhook.sqlite</code>。启动时完成迁移后才对外提供服务。健康检查调用容器内实际 <code>PORT</code> 上的 <code>/api/health</code>，并验证响应中的业务状态。</td></tr>
+            <tr><th scope="row">升级与回退</th><td>升级前取得一致的 SQLite 备份，部署新标签后检查服务和现有配置。回退时切回上一镜像标签；旧版本与新结构不兼容时，从升级前的备份恢复。</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Compose 将同一个 <code>PORT</code> 值用于容器环境变量和端口映射。加入已有的 <code>wk</code> 网络后，其他容器默认通过 <code>http://z-webhook:3000</code> 访问。</p>
+      <pre>environment:
+  PORT: "${PORT:-3000}"
+ports:
+  - "${PORT:-3000}:${PORT:-3000}"</pre>
+      <p>现有 z-media-workflow 也发布到宿主机的 <code>3000</code>。两者部署在同一宿主机时，可给 z-webhook 注入 <code>PORT=3100</code>，并将调用地址设为 <code>http://z-webhook:3100</code>。</p>
+    </section>
+
+    <section id="data">
+      <h2>数据与持久化</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">表</th><th scope="col">主要字段</th><th scope="col">说明</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>system_configs</code></th><td><code>name</code>、<code>value</code>(JSON)、<code>updated_at</code></td><td>通用配置；管理员凭据保存在 <code>auth.admin</code>（scrypt 哈希），不经任何配置接口暴露</td></tr>
+            <tr><th scope="row"><code>channels</code></th><td><code>id</code>、<code>name</code>、<code>type</code>(feishu / dingtalk)、<code>webhook_url</code>、<code>secret</code>、<code>enabled</code>、<code>remark</code>、时间戳</td><td>通知渠道。Webhook 地址和密钥明文保存（发送时需要原值），管理接口返回时默认脱敏</td></tr>
+            <tr><th scope="row"><code>apps</code></th><td><code>id</code>、<code>name</code>、<code>code</code>（唯一标识，如 <code>z-media-workflow</code>）、<code>key_hash</code>、<code>key_prefix</code>、<code>delivery_mode</code>（<code>failover</code> / <code>all</code>）、<code>enabled</code>、<code>remark</code>、<code>last_used_at</code></td><td>每个接入项目维护一个有效 App Key 及其投递模式。Key 只保存 SHA-256 哈希和前 8 位前缀，原值仅在创建或重置时返回一次。</td></tr>
+            <tr><th scope="row"><code>app_channels</code></th><td><code>app_id</code>、<code>channel_id</code>、<code>priority</code></td><td>App Key 绑定的渠道及其顺序。渠道和优先级在同一项目内各自唯一，<code>1</code> 为最高优先级及默认渠道。</td></tr>
+            <tr><th scope="row"><code>send_logs</code></th><td><code>id</code>、<code>request_id</code>、<code>app_id</code>、<code>channel_id</code>、<code>title</code>、<code>content</code>、<code>format</code>、<code>ok</code>、<code>reason</code>、<code>duration_ms</code>、<code>created_at</code></td><td>每次投递一条；一次调用发往多个渠道共享 <code>request_id</code>；按 <code>created_at</code> 建索引，超出保留期由定时任务清理</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="api">
+      <h2>接口</h2>
+      <p>响应约定与 z-media-workflow 一致：HTTP 统一 <code>200</code>，响应体为 <code>{ code, message, data? }</code>，业务码沿用同一码表（<code>1400</code>、<code>1401</code>、<code>1403</code>、<code>1404</code>、<code>1409</code>、<code>1429</code>、<code>1500</code>、<code>2401</code>）。</p>
+
+      <h3>对外通知接口（App Key 鉴权）</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">接口</th><th scope="col">用途</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>POST /api/v1/notify</code></th><td>提交消息，按 App Key 配置自动投递。请求体只接受 <code>content</code>（必填，最长 4000 字）、<code>title</code>（可选）和 <code>format</code>（<code>text</code> 或 <code>markdown</code>，默认 <code>text</code>）。</td></tr>
+            <tr><th scope="row"><code>GET /api/v1/channels</code></th><td>只读查看当前 Key 的投递模式和绑定渠道（ID、名称、类型、优先级和启用状态）。地址和密钥仅由服务内部读取。</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <pre>POST /api/v1/notify
+Authorization: Bearer zwh_xxxxxxxxxxxxxxxxxxxxxxxx
+Content-Type: application/json
+
+{
+  "title": "RSS 下载完成",
+  "content": "**某剧** S01E03 已入库",
+  "format": "markdown"
+}
+
+=&gt; { "code": 200, "message": "成功",
+     "data": { "requestId": "…", "attempted": 1, "succeeded": 1,
+               "results": [{ "channel": "媒体通知群", "type": "feishu", "ok": true }] } }</pre>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">场景</th><th scope="col">结果</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">App Key 缺失、错误或项目已停用</th><td><code>1401</code></td></tr>
+            <tr><th scope="row">请求传入渠道或投递模式</th><td>请求体中的 <code>channels</code>、<code>deliveryMode</code> 等额外字段，以及查询参数，均返回 <code>1400</code>，投递次数为零。</td></tr>
+            <tr><th scope="row">按优先级发送（<code>failover</code>，默认模式）</th><td>从默认渠道开始，按优先级依次尝试，每个启用渠道最多尝试一次。失败或超时后自动尝试下一个，首次成功即结束。</td></tr>
+            <tr><th scope="row">全部发送（<code>all</code>）</th><td>并发投递到 App Key 所选的每个启用渠道，各渠道独立返回结果。</td></tr>
+            <tr><th scope="row">绑定渠道全部停用或已解除绑定</th><td><code>200</code>，<code>attempted: 0</code>。</td></tr>
+            <tr><th scope="row">部分或全部渠道投递失败</th><td><code>200</code>。<code>results</code> 只包含实际尝试的渠道，按配置优先级返回，失败条目含 <code>ok: false</code> 和 <code>reason</code>。</td></tr>
+            <tr><th scope="row">单个项目每分钟超过 60 次</th><td><code>1429</code>（内存计数，阈值可在系统设置调整）</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>投递行为沿用现有实现：禁止自动重定向，单渠道超时 10 秒；飞书校验 <code>code === 0</code>，钉钉校验 <code>errcode === 0</code>；带密钥时自动附加 HMAC-SHA256 签名。日志与发送记录中不输出 Webhook token 与密钥。</p>
+
+      <h3>管理接口（管理员会话鉴权）</h3>
+      <p>写请求须携带 <code>X-Webhook-Request: 1</code> 请求头防止跨站提交。</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">接口</th><th scope="col">用途</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>GET /api/setup/status</code>、<code>POST /api/setup/admin</code></th><td>首次初始化唯一管理员</td></tr>
+            <tr><th scope="row"><code>POST /api/auth/login</code>、<code>GET /api/auth/me</code>、<code>POST /api/auth/logout</code></th><td>登录、当前会话、注销；登录失败 5 次后锁定 10 分钟</td></tr>
+            <tr><th scope="row"><code>GET/POST /api/channels</code>、<code>PUT/DELETE /api/channels/:id</code></th><td>渠道列表与维护；被项目引用的渠道删除前需二次确认并解除授权</td></tr>
+            <tr><th scope="row"><code>POST /api/channels/:id/test</code></th><td>向指定渠道发送测试消息</td></tr>
+            <tr><th scope="row"><code>GET/POST /api/apps</code>、<code>PUT/DELETE /api/apps/:id</code></th><td>接入项目维护。创建或编辑 App Key 配置时，提交投递模式和按优先级排列的渠道 ID，至少选一个渠道且每个渠道只能选一次。</td></tr>
+            <tr><th scope="row"><code>POST /api/apps/:id/reset-key</code></th><td>重置 App Key，沿用当前渠道与投递模式。旧 Key 立即失效，新 Key 仅返回一次。</td></tr>
+            <tr><th scope="row"><code>GET /api/logs</code>、<code>POST /api/logs/:id/resend</code></th><td>分页筛选发送记录；对失败记录手动重发</td></tr>
+            <tr><th scope="row"><code>GET/PUT /api/settings</code></th><td>记录保留天数、限流阈值</td></tr>
+            <tr><th scope="row"><code>GET /api/health</code></th><td>公开健康检查（容器探针与冒烟验证）</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="design">
+      <h2>页面设计</h2>
+      <p>界面风格与 z-media-workflow 一致：顶部栏显示产品名和当前管理员，左侧菜单包含「概览」「通知渠道」「接入项目」「发送记录」「系统设置」。手机端左侧菜单改为抽屉。</p>
+
+      <figure class="screen" aria-labelledby="fig-channels">
+        <div class="app">
+          <div class="app-side"><p>概览</p><p class="on">通知渠道</p><p>接入项目</p><p>发送记录</p><p>系统设置</p></div>
+          <div class="app-main">
+            <h4>通知渠道 <span class="btn btn-primary">新增渠道</span></h4>
+            <div class="grid">
+              <div class="card"><b>媒体通知群 <span class="tag ok">已启用</span></b><span class="muted">飞书 · open.feishu.cn/…/hook/abcd••••wxyz</span><br><span class="muted">签名密钥 已设置 · 2 个项目使用</span><p style="text-align:right;margin:8px 0 0"><span class="btn">发送测试消息</span> <span class="btn">编辑</span></p></div>
+              <div class="card"><b>运维告警群 <span class="tag ok">已启用</span></b><span class="muted">钉钉 · oapi.dingtalk.com/…token=5f2a••••9c1e</span><br><span class="muted">加签密钥 已设置 · 1 个项目使用</span><p style="text-align:right;margin:8px 0 0"><span class="btn">发送测试消息</span> <span class="btn">编辑</span></p></div>
+              <div class="card"><b>旧群 <span class="tag off">已停用</span></b><span class="muted">飞书 · open.feishu.cn/…/hook/9a1b••••0c2d</span><br><span class="muted">签名密钥 未设置 · 0 个项目使用</span><p style="text-align:right;margin:8px 0 0"><span class="btn">编辑</span></p></div>
+            </div>
+          </div>
+        </div>
+        <figcaption id="fig-channels">通知渠道页：卡片展示类型、脱敏地址、密钥状态和使用该渠道的项目数；新增 / 编辑在弹窗中完成（名称、类型、Webhook 地址、签名密钥、启用开关、备注）。</figcaption>
+      </figure>
+
+      <figure class="screen" aria-labelledby="fig-apps">
+        <div class="app">
+          <div class="app-side"><p>概览</p><p>通知渠道</p><p class="on">接入项目</p><p>发送记录</p><p>系统设置</p></div>
+          <div class="app-main">
+            <h4>接入项目 <span class="btn btn-primary">新增项目</span></h4>
+            <table class="mini"><thead><tr><th>项目</th><th>App Key</th><th>渠道与投递模式</th><th>最近调用</th><th>状态</th><th></th></tr></thead>
+              <tbody>
+                <tr><td>Z Media Workflow<br><span class="muted">z-media-workflow</span></td><td><code>zwh_3f9a1c2b…</code></td><td>全部发送<br><span class="muted">媒体通知群、运维告警群</span></td><td>10:42</td><td><span class="tag ok">启用</span></td><td><span class="btn">编辑</span> <span class="btn">重置 Key</span></td></tr>
+                <tr><td>NAS 监控<br><span class="muted">nas-monitor</span></td><td><code>zwh_8b2e70d4…</code></td><td>按优先级发送<br><span class="muted">运维告警群（默认）、备用群</span></td><td>-</td><td><span class="tag ok">启用</span></td><td><span class="btn">编辑</span> <span class="btn">重置 Key</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <figcaption id="fig-apps">接入项目页展示项目、Key 前缀、投递模式、渠道顺序、最近调用和启用状态。创建或重置 Key 后弹窗完整展示一次新 Key，并提供复制按钮和接口调用示例。</figcaption>
+      </figure>
+
+      <figure class="screen" aria-labelledby="fig-key-routing">
+        <div class="card">
+          <b>创建接入项目 · App Key 投递配置</b>
+          <p>消息渠道 <span class="btn">运维告警群</span> <span class="btn">备用群</span> <span class="btn">选择渠道 ▾</span></p>
+          <p>投递模式　◉ 按优先级发送　○ 全部发送</p>
+          <table class="mini">
+            <thead><tr><th scope="col">优先级</th><th scope="col">渠道</th><th scope="col">调整顺序</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>运维告警群 <span class="tag ok">默认</span></td><td><span class="btn">下移</span></td></tr>
+              <tr><td>2</td><td>备用群</td><td><span class="btn">上移</span></td></tr>
+            </tbody>
+          </table>
+          <p><span class="btn btn-primary">保存并生成 Key</span></p>
+        </div>
+        <figcaption id="fig-key-routing">创建时至少选择一个渠道，可在编辑时调整渠道和投递模式。「按优先级发送」展示排序操作，挪到首位的渠道自动标为默认。「全部发送」时隐藏排序操作，保留已配置的顺序供后续切回。</figcaption>
+      </figure>
+
+      <figure class="screen" aria-labelledby="fig-logs">
+        <div class="app">
+          <div class="app-side"><p>概览</p><p>通知渠道</p><p>接入项目</p><p class="on">发送记录</p><p>系统设置</p></div>
+          <div class="app-main">
+            <h4>发送记录</h4>
+            <p class="muted">筛选：[项目 ▾] [渠道 ▾] [结果 ▾] [时间范围]</p>
+            <table class="mini"><thead><tr><th>时间</th><th>项目</th><th>渠道</th><th>标题</th><th>结果</th><th>耗时</th><th></th></tr></thead>
+              <tbody>
+                <tr><td>10:42:11</td><td>z-media-workflow</td><td>媒体通知群</td><td>RSS 下载完成</td><td><span class="tag ok">成功</span></td><td>182ms</td><td><span class="btn">详情</span></td></tr>
+                <tr><td>10:40:03</td><td>nas-monitor</td><td>运维告警群</td><td>磁盘空间不足</td><td><span class="tag bad">失败</span></td><td>10.0s</td><td><span class="btn">详情</span> <span class="btn">重发</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <figcaption id="fig-logs">发送记录页：分页表格，支持按项目、渠道、结果和时间筛选；详情抽屉展示完整内容与失败原因；失败记录可手动重发。</figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">页面</th><th scope="col">关键内容与状态</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">初始化 / 登录</th><td>首次进入创建管理员（密码 8–128 位，含字母与数字）；之后进入登录页，错误提示「账号或密码错误」</td></tr>
+            <tr><th scope="row">概览</th><td>今日发送量、成功率、渠道数、接入项目数；最近 10 条失败记录</td></tr>
+            <tr><th scope="row">系统设置</th><td>发送记录保留天数（7–180，默认 30）、每项目每分钟限流（默认 60）、修改管理员密码</td></tr>
+            <tr><th scope="row">空状态</th><td>无渠道时引导「新增渠道」；无项目时引导「新增项目」；无记录时提示调用示例</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="migration">
+      <h2>z-media-workflow 接入</h2>
+      <ul>
+        <li>系统配置页移除飞书、钉钉两张卡片，新增一张「通知服务」卡片：配置 z-webhook 地址（如 <code>http://z-webhook:3000</code>）和 App Key，支持「发送测试消息」。</li>
+        <li><code>MessageNotificationService.notify()</code> 的签名与返回结构不变，内部改为调用 <code>POST /api/v1/notify</code>，业务调用方无需修改；z-webhook 不可达时记录告警、不阻断主流程。</li>
+        <li>新增 <code>integration.webhook</code>。管理员先在 z-webhook 中录入并验证原有渠道，为 z-media-workflow 创建 App Key，选择原有渠道和「全部发送」以延续当前投递行为，再配置服务地址和 App Key。旧配置在验证期间保留用于回退，确认切换成功后再清理。</li>
+        <li>本次抽离涵盖飞书、钉钉渠道配置与投递。qBittorrent 新增与完成通知回调继续由 z-media-workflow 接收。</li>
+        <li>z-media-workflow 的改动作为其仓库内的独立需求，在 z-webhook 首版验收后进行。</li>
+      </ul>
+    </section>
+
+    <section id="acceptance">
+      <h2>验收标准</h2>
+      <ul>
+        <li>空数据目录启动后自动执行迁移并进入管理员初始化；重启容器后数据保持，管理员需重新登录。</li>
+        <li>管理员可增删改渠道、发送测试消息；地址与密钥在列表中脱敏，编辑时留空保留原密钥。</li>
+        <li>创建 App Key 时至少选择一个渠道，能调整优先级与投递模式；编辑后下一次调用应用新配置。重置 Key 保留投递配置，旧 Key 立即返回 <code>1401</code>。</li>
+        <li>按优先级发送时，默认渠道成功则只尝试一次；默认渠道失败或超时则依次尝试下一启用渠道，首次成功即结束；验证所有可用渠道均失败时返回完整尝试记录。</li>
+        <li>全部发送时，每个已选且启用的渠道都尝试一次，覆盖单渠道失败和部分成功；同时验证两种模式均跳过停用渠道，无可用渠道时 <code>attempted: 0</code>。</li>
+        <li><code>POST /api/v1/notify</code> 拒绝渠道和投递模式参数（<code>1400</code>）；验证限流（<code>1429</code>）和飞书、钉钉签名。</li>
+        <li>每次投递生成发送记录，可筛选、查看详情、重发失败记录；超过保留期的记录被自动清理。</li>
+        <li>日志与接口响应中不出现完整 Webhook token、签名密钥或 App Key。</li>
+        <li>开发和生产均验证默认监听 <code>3000</code>，Compose 映射为 <code>3000:3000</code>。部署于 <code>wk</code> 网络后，同网络项目默认通过 <code>http://z-webhook:3000/api/v1/notify</code> 调用；覆盖 <code>PORT</code> 后验证映射、健康检查和同网络调用均使用新端口。</li>
+      </ul>
+    </section>
+
+    <section id="steps">
+      <h2>开发步骤与确认节点</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">步骤</th><th scope="col">交付内容</th><th scope="col">本步验收</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">1. 工程骨架</th><td>NestJS 服务、<code>PORT</code> 监听配置、SQLite 数据源与初始迁移、同源页面和 API、<code>/api/health</code>、README</td><td><code>pnpm build</code>、<code>pnpm test</code> 通过；验证空库启动、重启，以及默认和自定义端口下的健康检查</td></tr>
+            <tr><th scope="row">2. 管理员与会话</th><td>初始化、登录、注销、内存会话、写请求头校验、登录限流；前端初始化 / 登录页与整体布局</td><td>单测覆盖鉴权与会话；浏览器验收初始化、登录、注销、会话失效跳转</td></tr>
+            <tr><th scope="row">3. 通知渠道</th><td>渠道 CRUD、飞书 / 钉钉投递与签名（迁移自 z-media-workflow）、测试发送；渠道管理页</td><td>单测覆盖签名、超时、上游错误码；浏览器验收渠道增删改与测试发送</td></tr>
+            <tr><th scope="row">4. 接入项目与通知接口</th><td>项目 CRUD、App Key 生成 / 重置、绑定渠道及优先级、两种投递模式、<code>/api/v1/notify</code>、只读 <code>/api/v1/channels</code>、限流及发送记录</td><td>浏览器验收渠道选择与排序；测试覆盖默认成功、失败后切换、全部发送、停用渠道、请求参数校验和限流</td></tr>
+            <tr><th scope="row">5. 发送记录、概览与设置</th><td>记录筛选、详情、重发、过期清理；概览统计；系统设置与修改密码</td><td>浏览器验收三类页面；清理任务单测</td></tr>
+            <tr><th scope="row">6. 部署验证</th><td>多阶段 Node.js Dockerfile、Compose 端口映射与 <code>PORT</code> 注入、数据卷、健康检查、GitHub Actions 构建验收</td><td>验证目标架构镜像启动、默认和自定义端口映射、数据卷持久化、健康检查、同网络调用与版本回退</td></tr>
+            <tr><th scope="row">7. z-media-workflow 接入</th><td>在 z-media-workflow 内另立需求：通知服务卡片、调用改造、配置迁移</td><td>按其需求文档验收</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</article>
+</body>
+</html>
