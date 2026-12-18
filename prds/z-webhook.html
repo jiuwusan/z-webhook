@@ -70,7 +70,7 @@
     <a href="#data">数据与持久化</a>
     <a href="#api">接口</a>
     <a href="#design">页面设计</a>
-    <a href="#migration">z-media-workflow 接入</a>
+    <a href="#migration">项目接入</a>
     <a href="#acceptance">验收标准</a>
     <a href="#steps">开发步骤</a>
   </nav>
@@ -313,13 +313,13 @@ Content-Type: application/json
     </section>
 
     <section id="migration">
-      <h2>z-media-workflow 接入</h2>
+      <h2>z-media-workflow 与 z-toolkits 接入</h2>
       <ul>
-        <li>系统配置页移除飞书、钉钉两张卡片，新增一张「通知服务」卡片：配置 z-webhook 地址（如 <code>http://z-webhook:3000</code>）和 App Key，支持「发送测试消息」。</li>
+        <li>两项目仅保留「通知服务」卡片。保存 z-webhook 服务地址和各自的 API Key 后生效，管理员可发送测试消息查看逐渠道结果。</li>
         <li><code>MessageNotificationService.notify()</code> 的签名与返回结构不变，内部改为调用 <code>POST /api/v1/notify</code>，业务调用方无需修改；z-webhook 不可达时记录告警、不阻断主流程。</li>
-        <li>新增 <code>integration.webhook</code>。管理员先在 z-webhook 中录入并验证原有渠道，为 z-media-workflow 创建 App Key，选择原有渠道和「全部发送」以延续当前投递行为，再配置服务地址和 App Key。旧配置在验证期间保留用于回退，确认切换成功后再清理。</li>
+        <li>管理员先在 z-webhook 中配置渠道，为 z-media-workflow 与 z-toolkits 分别创建 App Key，再在两个项目中保存服务地址和 App Key。需要延续原有双渠道投递时，可在 z-webhook 选择原有渠道和「全部发送」。</li>
         <li>本次抽离涵盖飞书、钉钉渠道配置与投递。qBittorrent 新增与完成通知回调继续由 z-media-workflow 接收。</li>
-        <li>z-media-workflow 的改动作为其仓库内的独立需求，在 z-webhook 首版验收后进行。</li>
+        <li>两项目移除飞书、钉钉独立配置与直连投递。历史数据库配置不会被运行时读取。未配置 z-webhook 时跳过业务通知。</li>
       </ul>
     </section>
 
@@ -350,7 +350,7 @@ Content-Type: application/json
             <tr><th scope="row">4. 接入项目与通知接口</th><td>项目 CRUD、App Key 生成 / 重置、绑定渠道及优先级、两种投递模式、<code>/api/v1/notify</code>、只读 <code>/api/v1/channels</code>、限流及发送记录</td><td>浏览器验收渠道选择与排序；测试覆盖默认成功、失败后切换、全部发送、停用渠道、请求参数校验和限流</td></tr>
             <tr><th scope="row">5. 发送记录、概览与设置</th><td>记录筛选、详情、重发、过期清理；概览统计；系统设置与修改密码</td><td>浏览器验收三类页面；清理任务单测</td></tr>
             <tr><th scope="row">6. 部署验证</th><td>多阶段 Node.js Dockerfile、Compose 端口映射与 <code>PORT</code> 注入、数据卷、健康检查、GitHub Actions 构建验收</td><td>验证目标架构镜像启动、默认和自定义端口映射、数据卷持久化、健康检查、同网络调用与版本回退</td></tr>
-            <tr><th scope="row">7. z-media-workflow 接入</th><td>在 z-media-workflow 内另立需求：通知服务卡片、调用改造、配置迁移</td><td>按其需求文档验收</td></tr>
+            <tr><th scope="row">7. 项目接入</th><td>z-media-workflow 与 z-toolkits 配置通知服务、测试发送，统一通过 z-webhook 投递。</td><td>按各项目系统配置需求文档验收。</td></tr>
           </tbody>
         </table>
       </div>
