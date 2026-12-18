@@ -3,7 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5f2">
   <title>Z Webhook</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/channels.css">
   <link rel="stylesheet" href="/projects.css">
@@ -15,7 +19,7 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/">Z Webhook</a>
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">Z</span>Z Webhook</a>
     <div class="account" id="account" hidden>
       <span id="username-label"></span>
       <button class="secondary" id="logout" type="button">退出登录</button>
@@ -27,45 +31,62 @@
       <button class="secondary" id="retry" type="button" hidden>重试</button>
     </section>
 
-    <section class="card auth" id="auth" aria-labelledby="auth-title" hidden>
-      <h1 id="auth-title">管理员登录</h1>
-      <form id="auth-form">
-        <div class="field">
-          <label for="username">账号</label>
-          <input id="username" name="username" autocomplete="username" maxlength="64" required>
+    <section class="auth" id="auth" aria-labelledby="auth-title" hidden>
+      <div class="auth-intro">
+        <div class="auth-graphic" aria-hidden="true">
+          <span class="signal-orbit"></span>
+          <span class="signal-node signal-node-top"></span>
+          <span class="signal-node signal-node-left"></span>
+          <span class="signal-node signal-node-right"></span>
+          <span class="signal-hub">Z</span>
         </div>
-        <div class="field">
-          <label for="password">密码</label>
-          <input type="password" id="password" name="password" autocomplete="current-password" maxlength="128" required>
-          <p id="password-hint" class="hint" hidden>8–128 位，包含字母和数字。</p>
+        <div class="auth-intro-copy">
+          <p class="auth-intro-title">统一消息通知</p>
+          <p>在同一个后台管理通知渠道、接入项目和发送记录。</p>
         </div>
-        <p class="error" id="form-error" role="alert" hidden></p>
-        <button class="primary" id="submit" type="submit">登录</button>
-      </form>
+      </div>
+      <div class="auth-content">
+        <h1 id="auth-title">管理员登录</h1>
+        <form id="auth-form">
+          <div class="field">
+            <label for="username">账号</label>
+            <input id="username" name="username" autocomplete="username" maxlength="64" required>
+          </div>
+          <div class="field">
+            <label for="password">密码</label>
+            <input type="password" id="password" name="password" autocomplete="current-password" maxlength="128" required>
+            <p id="password-hint" class="hint" hidden>8–128 位，包含字母和数字。</p>
+          </div>
+          <p class="error" id="form-error" role="alert" hidden></p>
+          <button class="primary" id="submit" type="submit">登录</button>
+        </form>
+      </div>
     </section>
 
     <section class="dashboard" id="dashboard" aria-label="管理后台" hidden>
       <div class="workspace">
         <nav class="admin-nav" aria-label="后台导航">
-          <button type="button" id="nav-overview" aria-current="page">概览</button>
-          <button type="button" id="nav-channels">通知渠道</button>
-          <button type="button" id="nav-projects">接入项目</button>
-          <button type="button" id="nav-logs">发送记录</button>
-          <button type="button" id="nav-settings">系统设置</button>
+          <button type="button" id="nav-overview" aria-current="page"><span aria-hidden="true">▦</span>概览</button>
+          <button type="button" id="nav-channels"><span aria-hidden="true">⌁</span>通知渠道</button>
+          <button type="button" id="nav-projects"><span aria-hidden="true">◇</span>接入项目</button>
+          <button type="button" id="nav-logs"><span aria-hidden="true">≡</span>发送记录</button>
+          <button type="button" id="nav-settings"><span aria-hidden="true">⚙</span>系统设置</button>
         </nav>
         <div class="workspace-content">
           <section id="overview-panel" aria-labelledby="overview-title">
             <div class="channels-heading">
               <h1 id="overview-title">概览</h1>
-              <a class="secondary" href="/api/health">查看服务状态</a>
+              <div class="overview-tools">
+                <p id="overview-timezone" class="hint overview-timezone" hidden></p>
+                <a class="secondary" href="/api/health">查看服务状态</a>
+              </div>
             </div>
             <div class="metric-grid">
-              <div class="card metric"><span>今日发送量</span><strong id="today-attempted">—</strong></div>
-              <div class="card metric"><span>今日成功率</span><strong id="today-success">—</strong></div>
-              <div class="card metric"><span>通知渠道</span><strong id="channel-count">—</strong></div>
-              <div class="card metric"><span>接入项目</span><strong id="project-count">—</strong></div>
+              <div class="card metric metric-volume"><span class="metric-mark" aria-hidden="true">↗</span><span>今日发送量</span><strong id="today-attempted">—</strong></div>
+              <div class="card metric metric-success"><span class="metric-mark" aria-hidden="true">✓</span><span>今日成功率</span><strong id="today-success">—</strong></div>
+              <div class="card metric metric-channels"><span class="metric-mark" aria-hidden="true">⌁</span><span>通知渠道</span><strong id="channel-count">—</strong></div>
+              <div class="card metric metric-projects"><span class="metric-mark" aria-hidden="true">◇</span><span>接入项目</span><strong id="project-count">—</strong></div>
             </div>
-            <p id="overview-timezone" class="hint overview-timezone" hidden></p>
             <p id="overview-error" class="error" role="alert" hidden></p>
             <section class="card operations-card" aria-labelledby="recent-failures-title">
               <h2 id="recent-failures-title">最近失败记录</h2>

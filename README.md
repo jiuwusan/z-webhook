@@ -108,6 +108,8 @@ docker compose up -d --wait
 
 同一 `wk` 网络中的业务容器通过 `http://z-webhook:9000/api/v1/notify` 调用。生产管理后台通过 HTTPS 访问，以便浏览器发送 Secure 会话 Cookie。
 
+使用 HTTPS 访问时，可以从 Android Chrome 的菜单安装应用，或在 iOS Safari 的分享菜单中选择「添加到主屏幕」。内网 IP 通过 HTTP 访问时，Android Chrome 可能只提供网页快捷方式。
+
 SQLite 位于容器内的 `/app/data/z-webhook.sqlite`，由 Compose 命名数据卷持久化。替换镜像或重建容器时沿用同一 Compose 项目名和数据卷。常规停机使用 `docker compose down`，避免附加会删除数据卷的 `--volumes`。
 
 升级前记录当前镜像对应的提交 SHA，停止服务并完整备份数据目录。例如执行 `docker compose stop z-webhook`，再执行 `docker compose cp z-webhook:/app/data ./z-webhook-backup`。拉取新的 `latest` 镜像并启动。需回退时将 `IMAGE_TAG` 设为升级前的提交 SHA。若旧镜像与新库结构不兼容，先停止服务，再恢复升级前的完整数据目录并确保容器内的 `node` 用户可读写。
