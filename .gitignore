@@ -85,6 +85,7 @@ dist
 
 # Local SQLite data
 /data/
+*.sqlite.key
 
 # NitroJS
 .nitro/

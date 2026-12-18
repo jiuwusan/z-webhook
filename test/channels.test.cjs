@@ -121,8 +121,7 @@ test('通知渠道接口验证会话、配置脱敏、留空保留密钥、测�
     upstream.mock.mockImplementation(async () => Response.json({ errcode: 0 }));
     assert.equal((await request('/channels/' + ding.data.id + '/test', 'POST', {})).data.ok, true);
     const database = app.get(DataSource);
-    await database.query("INSERT INTO apps (id, name, code, key_hash, key_prefix) VALUES (1, '项目', 'demo', 'hash', 'prefix')");
-    await database.query('INSERT INTO app_channels (app_id, channel_id, priority) VALUES (1, ?, 1)', [id]);
+    assert.equal((await request('/apps', 'POST', { name: '项目', enabled: true, channelIds: [id] })).code, 200);
     const saved = (await request('/channels')).data.find((channel) => channel.id === id);
     assert.equal(saved.projectCount, 1);
     assert.equal((await request('/channels/' + id, 'DELETE')).code, 1409);

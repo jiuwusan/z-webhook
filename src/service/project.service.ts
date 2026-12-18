@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { Database } from 'better-sqlite3';
+import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { sqliteConnection } from '../database/sqlite-connection';
 import type { DeliveryMode, ProjectInput, ProjectRoute } from '../model/project.model';
 import { ApiError } from '../util/api-error';
 import { issueAppKey } from '../util/app-key';
+import { decryptAppKey, encryptAppKey } from '../util/app-key-storage';
 import { ProjectRateLimit } from './project-rate-limit.service';
 
 type ProjectRow = {
@@ -74,12 +76,14 @@ export class ProjectService {
   /** 原子创建项目、绑定渠道并签发一枚 Key。 */
   create(input: ProjectInput) {
     const db = sqliteConnection(this.database);
+    const code = input.code ?? randomUUID();
     const { apiKey, keyHash, keyPrefix } = issueAppKey();
     return db.transaction(() => {
+      const encrypted = encryptAppKey(db, apiKey, keyHash);
       const row = db.prepare<unknown[], { id: number }>(`
-        INSERT INTO apps (name, code, key_hash, key_prefix, delivery_mode, enabled, remark)
-        VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(code) DO NOTHING RETURNING id
-      `).get(input.name, input.code, keyHash, keyPrefix, input.deliveryMode, Number(input.enabled), input.remark);
+        INSERT INTO apps (name, code, key_hash, key_prefix, key_ciphertext, delivery_mode, enabled, remark)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(code) DO NOTHING RETURNING id
+      `).get(input.name, code, keyHash, keyPrefix, encrypted, input.deliveryMode, Number(input.enabled), input.remark);
       if (!row) throw new ApiError(1409, '项目标识已存在');
       replaceRoutes(db, row.id, input.channelIds);
       return { ...this.read(db, row.id), apiKey };
@@ -90,24 +94,40 @@ export class ProjectService {
   update(id: number, input: ProjectInput) {
     const db = sqliteConnection(this.database);
     return db.transaction(() => {
-      const duplicate = db.prepare('SELECT id FROM apps WHERE code = ? AND id <> ?').get(input.code, id);
-      if (duplicate) throw new ApiError(1409, '项目标识已存在');
+      if (input.code !== undefined) {
+        const duplicate = db.prepare('SELECT id FROM apps WHERE code = ? AND id <> ?').get(input.code, id);
+        if (duplicate) throw new ApiError(1409, '项目标识已存在');
+      }
       const updated = db.prepare(`
-        UPDATE apps SET name = ?, code = ?, delivery_mode = ?, enabled = ?, remark = ? WHERE id = ?
-      `).run(input.name, input.code, input.deliveryMode, Number(input.enabled), input.remark, id);
+        UPDATE apps SET name = ?, code = COALESCE(?, code), delivery_mode = ?, enabled = ?, remark = ? WHERE id = ?
+      `).run(input.name, input.code ?? null, input.deliveryMode, Number(input.enabled), input.remark, id);
       if (!updated.changes) throw new ApiError(1404, '接入项目不存在');
       replaceRoutes(db, id, input.channelIds);
       return this.read(db, id);
     }).immediate();
   }
 
-  /** 更换 Key 哈希与前缀，旧 Key 随写入立即失效。 */
+  /** 解密指定项目的当前 Key。 */
+  revealKey(id: number): { apiKey: string } {
+    const db = sqliteConnection(this.database);
+    const row = db.prepare<[number], { key_hash: string; key_ciphertext: Buffer }>(
+      'SELECT key_hash, key_ciphertext FROM apps WHERE id = ?',
+    ).get(id);
+    if (!row) throw new ApiError(1404, '接入项目不存在');
+    return { apiKey: decryptAppKey(db, row.key_ciphertext, row.key_hash) };
+  }
+
+  /** 同时更换 Key 的哈希和密文，旧 Key 随写入立即失效。 */
   resetKey(id: number) {
+    const db = sqliteConnection(this.database);
     const { apiKey, keyHash, keyPrefix } = issueAppKey();
-    const updated = sqliteConnection(this.database)
-      .prepare('UPDATE apps SET key_hash = ?, key_prefix = ? WHERE id = ?').run(keyHash, keyPrefix, id);
-    if (!updated.changes) throw new ApiError(1404, '接入项目不存在');
-    return { apiKey, keyPrefix };
+    return db.transaction(() => {
+      if (!db.prepare('SELECT id FROM apps WHERE id = ?').get(id)) throw new ApiError(1404, '接入项目不存在');
+      const encrypted = encryptAppKey(db, apiKey, keyHash);
+      db.prepare('UPDATE apps SET key_hash = ?, key_prefix = ?, key_ciphertext = ? WHERE id = ?')
+        .run(keyHash, keyPrefix, encrypted, id);
+      return { apiKey, keyPrefix };
+    }).immediate();
   }
 
   /** 删除后由外键清理渠道绑定，随后释放项目内存额度。 */

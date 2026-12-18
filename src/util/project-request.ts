@@ -7,10 +7,12 @@ export function readProjectInput(body: unknown): ProjectInput {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new ApiError(1400, '项目配置格式无效');
   const { name, code, enabled, remark, deliveryMode = 'failover', channelIds } = body as Record<string, unknown>;
   if (typeof name !== 'string' || !name.trim() || name.trim().length > 80
-    || typeof code !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(code.trim())
     || typeof enabled !== 'boolean' || (deliveryMode !== 'failover' && deliveryMode !== 'all')
     || (remark !== undefined && remark !== null && (typeof remark !== 'string' || remark.length > 500))) {
-    throw new ApiError(1400, '请填写有效的项目名称、标识、状态与投递模式');
+    throw new ApiError(1400, '请填写有效的项目名称、状态与投递模式');
+  }
+  if (code !== undefined && (typeof code !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(code.trim()))) {
+    throw new ApiError(1400, '项目标识格式无效');
   }
   if (!Array.isArray(channelIds) || !channelIds.length
     || channelIds.some((id) => !Number.isSafeInteger(id) || id < 1)
@@ -18,7 +20,7 @@ export function readProjectInput(body: unknown): ProjectInput {
     throw new ApiError(1400, '请选择至少一个渠道，且渠道不能重复');
   }
   return {
-    name: name.trim(), code: code.trim(), enabled, deliveryMode, channelIds,
+    name: name.trim(), code: code?.trim(), enabled, deliveryMode, channelIds,
     remark: typeof remark === 'string' ? remark.trim() || null : null,
   };
 }

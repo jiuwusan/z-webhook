@@ -36,7 +36,9 @@ test('空库启动后可访问健康检查，重启保留数据且各迁移只�
     assert.deepEqual(await reopened.query('SELECT name, value FROM system_configs'), [
       { name: 'test.setting', value: '{}' },
     ]);
-    assert.deepEqual(await reopened.query('SELECT COUNT(*) AS count FROM migrations'), [{ count: 2 }]);
+    assert.deepEqual(await reopened.query('SELECT COUNT(*) AS count FROM migrations'), [{ count: 3 }]);
+    const columns = await reopened.query('PRAGMA table_info(apps)');
+    assert.ok(columns.some(({ name, notnull }) => name === 'key_ciphertext' && notnull === 1));
   } finally {
     try {
       await app?.close();

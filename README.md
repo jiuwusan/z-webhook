@@ -40,12 +40,13 @@ pnpm start:dev
 
 登录后台后，打开「接入项目」，创建项目并绑定至少一个渠道。「按优先级发送」从首个启用渠道开始，失败或超时后尝试下一个，成功后停止。「全部发送」并发向每个已绑定且启用的渠道投递一次。
 
-项目标识使用 1–64 位小写字母、数字、连字符或下划线，首位为字母或数字。完整 API Key 只在创建或重置时展示，重置后旧 Key 立即失效。编辑顺序、切换投递模式和启停项目可继续使用现有 Key。
+管理页面只需填写项目名称并配置投递渠道，服务会生成内部标识。管理员可在项目列表的「查看 Key」中随时复制当前 API Key。重置后，原 Key 立即失效，接入方需改用新 Key。修改项目名称、渠道顺序、投递模式或启用状态时，现有 Key 继续有效。
 
 | 接口 | 功能 |
 | --- | --- |
-| `GET/POST /api/apps`、`PUT/DELETE /api/apps/:id` | 管理项目。写入时提交名称、标识、启用状态、投递模式及有序的 `channelIds`。 |
+| `GET/POST /api/apps`、`PUT/DELETE /api/apps/:id` | 管理项目。写入时提交名称、启用状态、投递模式及有序的 `channelIds`。兼容已有调用方传入 `code`。省略时，创建会生成标识，编辑会保留已有标识。 |
 | `POST /api/apps/:id/reset-key` | 生成新 Key，保留原渠道绑定和投递模式。 |
+| `POST /api/apps/:id/reveal-key` | 管理员查看指定项目的完整 Key。 |
 | `GET /api/v1/channels` | 持 Key 查看绑定渠道、优先级、启用状态及模式。 |
 | `POST /api/v1/notify` | 持 Key 发送通知。只接受 `content`、`title` 和 `format`，传入渠道、投递模式或查询参数会返回业务码 `1400`。 |
 
@@ -111,6 +112,8 @@ docker compose up -d --wait
 使用 HTTPS 访问时，可以从 Android Chrome 的菜单安装应用，或在 iOS Safari 的分享菜单中选择「添加到主屏幕」。内网 IP 通过 HTTP 访问时，Android Chrome 可能只提供网页快捷方式。
 
 SQLite 位于容器内的 `/app/data/z-webhook.sqlite`，由 Compose 命名数据卷持久化。替换镜像或重建容器时沿用同一 Compose 项目名和数据卷。常规停机使用 `docker compose down`，避免附加会删除数据卷的 `--volumes`。
+
+API Key 的加密密钥文件位于 SQLite 文件同一目录，文件名为数据库文件名加 `.key`，由服务首次签发 Key 时创建。备份和恢复时应保留同一数据目录内配套的数据库及密钥文件。
 
 升级前记录当前镜像对应的提交 SHA，停止服务并完整备份数据目录。例如执行 `docker compose stop z-webhook`，再执行 `docker compose cp z-webhook:/app/data ./z-webhook-backup`。拉取新的 `latest` 镜像并启动。需回退时将 `IMAGE_TAG` 设为升级前的提交 SHA。若旧镜像与新库结构不兼容，先停止服务，再恢复升级前的完整数据目录并确保容器内的 `node` 用户可读写。
 

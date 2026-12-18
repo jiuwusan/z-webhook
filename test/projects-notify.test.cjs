@@ -72,6 +72,7 @@ test('项目与绑定原子保存，公开接口始终按当前 Key 指定的模
     }
 
     assert.equal((await request('/apps')).code, 1401);
+    assert.equal((await request('/apps/1/reveal-key', 'POST', {})).code, 1401);
     assert.equal((await request('/v1/notify', 'POST', { content: 'test' })).code, 1401);
     const admin = { username: 'admin', password: 'Test-admin-2026' };
     assert.equal((await request('/setup/admin', 'POST', admin)).code, 200);
@@ -98,10 +99,35 @@ test('项目与绑定原子保存，公开接口始终按当前 Key 指定的模
     assert.equal(created.keyPrefix, created.apiKey.slice(0, 8));
     assert.deepEqual(created.channels.map((channel) => channel.id), [primary, disabled, backup]);
     const database = app.get(DataSource);
-    const [stored] = await database.query('SELECT key_hash FROM apps WHERE id = ?', [created.id]);
+    const [stored] = await database.query('SELECT key_hash, key_ciphertext FROM apps WHERE id = ?', [created.id]);
     assert.equal(stored.key_hash, createHash('sha256').update(created.apiKey).digest('hex'));
+    assert.ok(Buffer.isBuffer(stored.key_ciphertext));
+    assert.equal(stored.key_ciphertext.includes(created.apiKey), false);
     assert.doesNotMatch(JSON.stringify((await request('/apps')).data), new RegExp(created.apiKey));
     assert.equal((await request('/apps', 'POST', project)).code, 1409);
+
+    const projectForm = { name: project.name, enabled: true, channelIds: [primary] };
+    const generated = (await request('/apps', 'POST', projectForm)).data;
+    const secondGenerated = (await request('/apps', 'POST', projectForm)).data;
+    assert.match(generated.code, /^[a-z0-9][a-z0-9_-]{0,63}$/);
+    assert.notEqual(generated.code, secondGenerated.code);
+    const generatedPath = '/apps/' + generated.id;
+    const keyUrl = origin + '/api' + generatedPath + '/reveal-key';
+    const missingHeader = await httpFetch(keyUrl, { method: 'POST', headers: { Cookie: cookie } });
+    assert.equal((await missingHeader.json()).code, 1403);
+    const reveal = await httpFetch(keyUrl, { method: 'POST', headers: { Cookie: cookie, 'X-Webhook-Request': '1' } });
+    assert.equal(reveal.headers.get('cache-control'), 'no-store');
+    assert.equal((await reveal.json()).data.apiKey, generated.apiKey);
+    const renamed = await request(generatedPath, 'PUT', { ...projectForm, name: '重命名项目' });
+    assert.equal(renamed.data.code, generated.code);
+    assert.equal(renamed.data.name, '重命名项目');
+    assert.equal((await request('/v1/channels', 'GET', undefined, generated.apiKey)).code, 200);
+    const reissued = (await request(generatedPath + '/reset-key', 'POST', {})).data.apiKey;
+    assert.equal((await request(generatedPath + '/reveal-key', 'POST', {})).data.apiKey, reissued);
+    assert.equal((await request('/v1/channels', 'GET', undefined, generated.apiKey)).code, 1401);
+    assert.equal((await request(generatedPath, 'DELETE')).code, 200);
+    assert.equal((await request('/apps/' + secondGenerated.id, 'DELETE')).code, 200);
+
     const path = '/apps/' + created.id;
     assert.equal((await request(path, 'PUT', { ...badProject, name: '应当回滚' })).code, 1400);
     assert.equal((await request('/apps')).data[0].name, project.name);
@@ -136,8 +162,10 @@ test('项目与绑定原子保存，公开接口始终按当前 Key 指定的模
     assert.deepEqual([exhausted.attempted, exhausted.succeeded], [2, 0]);
     assert.deepEqual(calls.splice(0), ['main-channel', 'backup-channel']);
 
-    const all = { ...project, deliveryMode: 'all', channelIds: [backup, disabled, primary] };
-    assert.equal((await request(path, 'PUT', all)).code, 200);
+    const all = { ...projectForm, deliveryMode: 'all', channelIds: [backup, disabled, primary] };
+    const updated = await request(path, 'PUT', all);
+    assert.equal(updated.code, 200);
+    assert.equal(updated.data.code, project.code);
     failed = new Set(['main-channel']);
     maxInFlight = 0;
     const parallel = (await notify(created.apiKey)).data;

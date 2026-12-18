@@ -5,7 +5,7 @@ export type DeliveryMode = 'failover' | 'all';
 /** 项目配置与按优先级排列的渠道 ID。 */
 export type ProjectInput = {
   name: string;
-  code: string;
+  code?: string;
   enabled: boolean;
   remark: string | null;
   deliveryMode: DeliveryMode;

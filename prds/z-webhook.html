@@ -94,7 +94,7 @@
           <thead><tr><th scope="col">模块</th><th scope="col">首版范围</th><th scope="col">暂不包含</th></tr></thead>
           <tbody>
             <tr><th scope="row">通知渠道</th><td>飞书、钉钉群机器人 Webhook，可选签名密钥；同类型可建多个渠道（如「媒体通知群」「告警群」）；启用 / 停用；发送测试消息</td><td>企业微信、Bark、邮件等（渠道层预留扩展点，后续按需增加）</td></tr>
-            <tr><th scope="row">接入项目</th><td>创建 App Key 时选择一个或多个渠道，设置渠道优先级和投递模式。管理员可编辑这些配置；Key 仅在创建或重置时完整展示一次。</td><td>多管理员、细粒度角色</td></tr>
+            <tr><th scope="row">接入项目</th><td>创建 App Key 时选择一个或多个渠道，设置渠道优先级和投递模式。管理员可编辑这些配置，并查看和复制当前的完整 Key。</td><td>多管理员、细粒度角色</td></tr>
             <tr><th scope="row">通知接口</th><td>调用方提交文本或 Markdown 消息；服务根据 App Key 配置按优先级依次投递，或并发发送到全部已选且启用的渠道；返回实际尝试的逐渠道结果。</td><td>模板管理、定时发送、@指定成员</td></tr>
             <tr><th scope="row">发送记录</th><td>每次实际投递记录调用项目、渠道、标题、结果、失败原因和耗时；按项目 / 渠道 / 结果 / 时间筛选；默认保留 30 天自动清理。</td><td>后台自动重试队列</td></tr>
           </tbody>
@@ -150,7 +150,7 @@
           <tbody>
             <tr><th scope="row"><code>system_configs</code></th><td><code>name</code>、<code>value</code>(JSON)、<code>updated_at</code></td><td>通用配置；管理员凭据保存在 <code>auth.admin</code>（scrypt 哈希），不经任何配置接口暴露</td></tr>
             <tr><th scope="row"><code>channels</code></th><td><code>id</code>、<code>name</code>、<code>type</code>(feishu / dingtalk)、<code>webhook_url</code>、<code>secret</code>、<code>enabled</code>、<code>remark</code>、时间戳</td><td>通知渠道。Webhook 地址和密钥明文保存（发送时需要原值），管理接口返回时默认脱敏</td></tr>
-            <tr><th scope="row"><code>apps</code></th><td><code>id</code>、<code>name</code>、<code>code</code>（唯一标识，如 <code>z-media-workflow</code>）、<code>key_hash</code>、<code>key_prefix</code>、<code>delivery_mode</code>（<code>failover</code> / <code>all</code>）、<code>enabled</code>、<code>remark</code>、<code>last_used_at</code></td><td>每个接入项目维护一个有效 App Key 及其投递模式。Key 只保存 SHA-256 哈希和前 8 位前缀，原值仅在创建或重置时返回一次。</td></tr>
+            <tr><th scope="row"><code>apps</code></th><td><code>id</code>、<code>name</code>、<code>code</code>、<code>key_hash</code>、<code>key_prefix</code>、<code>key_ciphertext</code>、<code>delivery_mode</code>、<code>enabled</code>、<code>remark</code>、<code>last_used_at</code></td><td>每个接入项目维护一个有效 App Key。投递鉴权使用 SHA-256 哈希。新签发的 Key 另存密文供管理员查看。数据库与配套加密密钥文件一并备份。</td></tr>
             <tr><th scope="row"><code>app_channels</code></th><td><code>app_id</code>、<code>channel_id</code>、<code>priority</code></td><td>App Key 绑定的渠道及其顺序。渠道和优先级在同一项目内各自唯一，<code>1</code> 为最高优先级及默认渠道。</td></tr>
             <tr><th scope="row"><code>send_logs</code></th><td><code>id</code>、<code>request_id</code>、<code>app_id</code>、<code>channel_id</code>、<code>title</code>、<code>content</code>、<code>format</code>、<code>ok</code>、<code>reason</code>、<code>duration_ms</code>、<code>created_at</code></td><td>每次投递一条；一次调用发往多个渠道共享 <code>request_id</code>；按 <code>created_at</code> 建索引，超出保留期由定时任务清理</td></tr>
           </tbody>
@@ -211,8 +211,9 @@ Content-Type: application/json
             <tr><th scope="row"><code>POST /api/auth/login</code>、<code>GET /api/auth/me</code>、<code>POST /api/auth/logout</code></th><td>登录、当前会话、注销。会话有效期为 8 小时；同一来源地址登录失败 5 次后锁定 10 分钟，登录成功清除失败次数。</td></tr>
             <tr><th scope="row"><code>GET/POST /api/channels</code>、<code>PUT/DELETE /api/channels/:id</code></th><td>渠道列表与维护；被项目引用的渠道删除前需二次确认并解除授权</td></tr>
             <tr><th scope="row"><code>POST /api/channels/:id/test</code></th><td>向已保存且启用的渠道发送测试消息；可选 <code>content</code> 用于包含机器人要求的关键词，返回 <code>data.ok</code> 和失败原因。</td></tr>
-            <tr><th scope="row"><code>GET/POST /api/apps</code>、<code>PUT/DELETE /api/apps/:id</code></th><td>接入项目维护。创建或编辑时提交 <code>name</code>、<code>code</code>、<code>enabled</code>、<code>deliveryMode</code> 和按优先级排列的 <code>channelIds</code>，可填 <code>remark</code>。至少选一个渠道且每个渠道只能选一次。</td></tr>
-            <tr><th scope="row"><code>POST /api/apps/:id/reset-key</code></th><td>重置 App Key，沿用当前渠道与投递模式。旧 Key 立即失效，新 Key 仅返回一次。</td></tr>
+            <tr><th scope="row"><code>GET/POST /api/apps</code>、<code>PUT/DELETE /api/apps/:id</code></th><td>接入项目维护。创建或编辑时提交 <code>name</code>、<code>enabled</code>、<code>deliveryMode</code> 和按优先级排列的 <code>channelIds</code>，可填 <code>remark</code>。至少选一个渠道且每个渠道只能选一次。界面省略 <code>code</code>，服务在创建时生成标识，在编辑时保留已有标识，并兼容已有调用方提交 <code>code</code>。</td></tr>
+            <tr><th scope="row"><code>POST /api/apps/:id/reset-key</code></th><td>重置 App Key，沿用当前渠道与投递模式。旧 Key 立即失效。</td></tr>
+            <tr><th scope="row"><code>POST /api/apps/:id/reveal-key</code></th><td>允许管理员获取并复制指定项目当前的 App Key。</td></tr>
             <tr><th scope="row"><code>GET /api/logs</code>、<code>GET /api/logs/:id</code>、<code>POST /api/logs/:id/resend</code></th><td>分页筛选、查询详情、对失败记录手动重发。重发沿用原渠道的当前配置，原渠道须启用，投递结果单独记录。</td></tr>
             <tr><th scope="row"><code>GET /api/overview</code></th><td>按服务部署时区的自然日统计投递量与成功率，返回渠道数、接入项目数及最近 10 条失败记录。</td></tr>
             <tr><th scope="row"><code>GET/PUT /api/settings</code>、<code>PUT /api/auth/password</code></th><td>管理记录保留天数和项目限流阈值；修改密码须验证当前密码，成功后撤销旧管理员会话。</td></tr>

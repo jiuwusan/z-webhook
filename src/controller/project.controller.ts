@@ -23,7 +23,7 @@ export class ProjectController {
     return { code: 200, message: '成功', data: this.projects.list() };
   }
 
-  /** 创建项目并仅在本次响应展示完整 Key。 */
+  /** 创建项目并展示完整 Key。 */
   @Post()
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
@@ -35,6 +35,14 @@ export class ProjectController {
   @Put(':id')
   update(@Param('id') id: string, @Body() body: unknown) {
     return { code: 200, message: '成功', data: this.projects.update(projectId(id), readProjectInput(body)) };
+  }
+
+  /** 仅在管理员显式请求时返回单个项目的完整 Key。 */
+  @Post(':id/reveal-key')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  reveal(@Param('id') id: string) {
+    return { code: 200, message: '成功', data: this.projects.revealKey(projectId(id)) };
   }
 
   /** 重置项目 Key，保留渠道与投递配置。 */

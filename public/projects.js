@@ -4,6 +4,7 @@ const projectConfirm = element('project-confirm');
 const projectKey = element('project-key');
 let projectListVersion = 0;
 let editorVersion = 0;
+let keyRequestVersion = 0;
 let projectBeingEdited;
 let channelChoices = [];
 let selectedChannelIds = [];
@@ -20,7 +21,7 @@ function projectCard(project) {
     makeNode('span', project.enabled ? '已启用' : '已停用', project.enabled ? 'channel-badge enabled' : 'channel-badge'));
   const mode = project.deliveryMode === 'all' ? '全部发送' : '按优先级发送';
   const key = makeNode('code', project.keyPrefix + '…');
-  const details = makeNode('p', project.code + ' · ', 'hint');
+  const details = makeNode('p', '', 'hint');
   details.append(key, ' · ' + mode);
   card.append(header, details);
   if (project.channels.length) {
@@ -39,7 +40,8 @@ function projectCard(project) {
     card.append(makeNode('p', '最近调用：' + date.toLocaleString('zh-CN'), 'hint'));
   }
   const actions = makeNode('div', '', 'channel-actions');
-  actions.append(makeButton('编辑', () => openProjectEditor(project)),
+  actions.append(makeButton('查看 Key', () => openProjectKey(project.id)),
+    makeButton('编辑', () => openProjectEditor(project)),
     makeButton('重置 Key', () => askProjectAction(project, 'reset')),
     makeButton('删除', () => askProjectAction(project, 'delete')));
   card.append(actions);
@@ -138,7 +140,6 @@ async function openProjectEditor(project) {
   element('project-form').reset();
   element('project-editor-title').textContent = project ? '编辑项目' : '新增项目';
   element('project-name').value = project?.name ?? '';
-  element('project-code').value = project?.code ?? '';
   element('project-enabled').checked = project?.enabled ?? true;
   element('project-remark').value = project?.remark ?? '';
   modeInput().value = project?.deliveryMode ?? 'failover';
@@ -165,10 +166,27 @@ async function openProjectEditor(project) {
   }
 }
 
-function showIssuedKey(apiKey) {
+function showProjectKey(apiKey) {
+  ++keyRequestVersion;
   element('issued-key').value = apiKey;
   showMessage('key-feedback', '');
   projectKey.showModal();
+}
+
+async function openProjectKey(projectId) {
+  const version = projectListVersion;
+  const keyRequest = ++keyRequestVersion;
+  setFeedback('projects-feedback', '');
+  try {
+    const result = await projectApi('/' + projectId + '/reveal-key', 'POST');
+    if (keyRequest !== keyRequestVersion || version !== projectListVersion || element('projects-panel').hidden) return;
+    if (result.code !== 200) throw new Error(result.message);
+    showProjectKey(result.data.apiKey);
+  } catch (error) {
+    if (keyRequest === keyRequestVersion && version === projectListVersion && !element('projects-panel').hidden) {
+      setFeedback('projects-feedback', error.message || '读取 Key 失败，请重试。', true);
+    }
+  }
 }
 
 function askProjectAction(project, action) {
@@ -209,7 +227,6 @@ element('project-form').addEventListener('submit', async (event) => {
   try {
     const result = await projectApi(project ? '/' + project.id : '', project ? 'PUT' : 'POST', {
       name: element('project-name').value,
-      code: element('project-code').value,
       enabled: element('project-enabled').checked,
       remark: element('project-remark').value,
       deliveryMode: modeInput().value,
@@ -219,7 +236,7 @@ element('project-form').addEventListener('submit', async (event) => {
     if (result.code !== 200) throw new Error(result.message);
     projectEditor.close();
     setFeedback('projects-feedback', project ? '项目已更新。' : '项目已创建。');
-    if (result.data.apiKey) showIssuedKey(result.data.apiKey);
+    if (result.data.apiKey) showProjectKey(result.data.apiKey);
     await loadProjects();
   } catch (error) {
     if (projectEditor.open) showMessage('project-editor-error', error.message || '保存项目失败，请重试。');
@@ -242,7 +259,7 @@ element('confirm-project-action').addEventListener('click', async () => {
     if (result.code !== 200) throw new Error(result.message);
     projectConfirm.close();
     setFeedback('projects-feedback', reset ? 'Key 已重置。' : '项目已删除。');
-    if (reset) showIssuedKey(result.data.apiKey);
+    if (reset) showProjectKey(result.data.apiKey);
     await loadProjects();
   } catch (error) {
     if (projectConfirm.open) showMessage('project-confirm-error', error.message || '操作失败，请重试。');
@@ -255,12 +272,25 @@ element('confirm-project-action').addEventListener('click', async () => {
 element('copy-project-key').addEventListener('click', async () => {
   const key = element('issued-key');
   try {
-    await navigator.clipboard.writeText(key.value);
-    showMessage('key-feedback', 'Key 已复制。');
+    if (navigator.clipboard) {
+      await navigator.clipboard.writeText(key.value);
+      showMessage('key-feedback', 'Key 已复制。');
+      return;
+    }
   } catch {
-    key.select();
-    showMessage('key-feedback', '请手动复制已选中的 Key。');
+    // 剪贴板权限受限时使用选中输入框的方式复制。
   }
+  key.focus();
+  key.select();
+  try {
+    if (document.execCommand('copy')) {
+      showMessage('key-feedback', 'Key 已复制。');
+      return;
+    }
+  } catch {
+    // 浏览器禁用程序化复制时保留文本选区。
+  }
+  showMessage('key-feedback', '请手动复制已选中的 Key。');
 });
 
 element('nav-projects').addEventListener('click', () => {

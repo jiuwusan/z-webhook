@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f5f2">
   <title>Z Webhook</title>
-  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=2">
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=2">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/channels.css">
@@ -228,10 +228,7 @@
   <dialog id="project-editor" aria-labelledby="project-editor-title">
     <h2 id="project-editor-title">新增项目</h2>
     <form id="project-form">
-      <div class="channel-fields">
-        <label class="field">项目名称 <input id="project-name" maxlength="80" required></label>
-        <label class="field">项目标识 <input id="project-code" placeholder="z-media-workflow" pattern="[a-z0-9][a-z0-9_\-]{0,63}" maxlength="64" required></label>
-      </div>
+      <label class="field">项目名称 <input id="project-name" maxlength="80" required></label>
       <fieldset class="routing-field">
         <legend>投递模式</legend>
         <label class="checkbox"><input name="delivery-mode" type="radio" value="failover" checked> 按优先级发送，成功后停止</label>
@@ -261,8 +258,7 @@
     </div>
   </dialog>
   <dialog id="project-key" aria-labelledby="project-key-title">
-    <h2 id="project-key-title">保存 API Key</h2>
-    <p>完整 Key 仅在此处显示一次，关闭前请复制保存。</p>
+    <h2 id="project-key-title">API Key</h2>
     <label class="field">API Key <input id="issued-key" readonly autocomplete="off" spellcheck="false"></label>
     <p id="key-feedback" class="channel-feedback" role="status" hidden></p>
     <details class="key-example">

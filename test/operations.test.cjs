@@ -21,7 +21,7 @@ test('已有数据库升级后保留日志与项目渠道名称，扩展迁移�
     await source.query("INSERT INTO channels (id, name, type, webhook_url) VALUES (1, '群 A', 'feishu', 'url')");
     await source.query("INSERT INTO send_logs (request_id, app_id, channel_id, content, format, ok, duration_ms) VALUES ('old', 1, 1, '历史消息', 'text', 0, 10)");
     await source.destroy();
-    source = await new DataSource(options).initialize();
+    source = await new DataSource({ ...options, migrations: options.migrations.slice(0, 2) }).initialize();
     assert.deepEqual(await source.query('SELECT content, app_name, channel_name, retry_of FROM send_logs'), [
       { content: '历史消息', app_name: '应用 A', channel_name: '群 A', retry_of: null },
     ]);
