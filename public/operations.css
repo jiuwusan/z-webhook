@@ -4,15 +4,15 @@
 .metric span { color: var(--muted); font-size: .85rem; }
 .metric strong { font-size: clamp(1.65rem, 3.3vw, 2.5rem); line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .metric .metric-mark { display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 4px; border-radius: 10px; background: var(--metric-background); color: var(--metric-color); font: 700 1.15rem/1 system-ui, sans-serif; }
-.metric-volume { --metric-background: #fce9df; --metric-color: #9c3b20; }
+.metric-volume { --metric-background: var(--accent-soft); --metric-color: var(--accent); }
 .metric-success { --metric-background: #e3f3ed; --metric-color: #246754; }
-.metric-channels { --metric-background: #e9edf9; --metric-color: #475988; }
-.metric-projects { --metric-background: #f2e9f6; --metric-color: #725481; }
+.metric-channels { --metric-background: #eae9fb; --metric-color: #4d4ab1; }
+.metric-projects { --metric-background: #f4e9fb; --metric-color: #7b438c; }
 .operations-card { padding: clamp(16px, 2.1vw, 24px); }
 .operations-card h2 { margin: 0 0 16px; font-size: 1.1rem; }
 .log-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 12px; margin-bottom: 14px; }
 .log-list { display: grid; gap: 8px; }
-.log-list > .hint:only-child { padding: 22px; background: #faf9f7; border: 1px dashed var(--border); border-radius: 10px; }
+.log-list > .hint:only-child { padding: 22px; background: var(--surface-muted); border: 1px dashed var(--border); border-radius: 10px; }
 .log-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
 .log-row p { margin-top: 4px; overflow-wrap: anywhere; }
 .log-title { font-size: .94rem; overflow-wrap: anywhere; }
@@ -25,7 +25,7 @@
 .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
 .log-dialog { width: min(calc(100% - 32px), 620px); }
 .log-detail-fields { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; font-size: .9rem; }
-.log-detail-fields dt { color: #53657c; }
+.log-detail-fields dt { color: var(--muted); }
 .log-detail-fields dd { margin: 0; overflow-wrap: anywhere; }
 .log-detail-content { padding: 12px; color: var(--ink); background: var(--canvas); border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24vh; overflow: auto; }
 @media (max-width: 720px) {

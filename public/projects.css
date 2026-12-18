@@ -1,4 +1,4 @@
-.routing-field { min-width: 0; margin: 0; padding: 12px; background: #faf9f7; border: 1px solid var(--border); border-radius: 10px; }
+.routing-field { min-width: 0; margin: 0; padding: 12px; background: var(--surface-muted); border: 1px solid var(--border); border-radius: 10px; }
 .routing-field legend { padding: 0 5px; font-size: .94rem; font-weight: 650; }
 .routing-field .checkbox { min-height: 33px; }
 .route-order { margin: 8px 0 0; padding-left: 1.6rem; }
