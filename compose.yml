@@ -2,7 +2,7 @@ name: z-webhook
 
 services:
   z-webhook:
-    image: jiuwusan/z-webhook:${IMAGE_TAG:?Set IMAGE_TAG to a release or commit tag}
+    image: jiuwusan/z-webhook:${IMAGE_TAG:-latest}
     pull_policy: always
     restart: unless-stopped
     stop_grace_period: 20s

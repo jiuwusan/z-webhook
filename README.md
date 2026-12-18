@@ -99,7 +99,7 @@ pnpm start
 
 ## Docker 部署
 
-生产镜像为 `docker.io/jiuwusan/z-webhook`。将 `.env.example` 复制为 `.env`，把 `IMAGE_TAG` 设置为已发布的版本标签或提交 SHA。开发和生产的默认端口都是 `3000`。Compose 默认映射 `3000:3000`，设置 `PORT=3100` 会同步调整容器监听、宿主机映射及健康检查。
+生产镜像为 `docker.io/jiuwusan/z-webhook`，Compose 默认拉取 `latest`。需要固定镜像时，可在 `.env` 中将 `IMAGE_TAG` 设置为已发布的提交 SHA。开发和生产的默认端口都是 `3000`。Compose 默认映射 `3000:3000`，设置 `PORT=3100` 会同步调整容器监听、宿主机映射及健康检查。
 
 ```sh
 docker network inspect wk >/dev/null 2>&1 || docker network create wk
@@ -111,7 +111,7 @@ docker compose up -d --wait
 
 SQLite 位于容器内的 `/app/data/z-webhook.sqlite`，由 Compose 命名数据卷持久化。替换镜像或重建容器时沿用同一 Compose 项目名和数据卷。常规停机使用 `docker compose down`，避免附加会删除数据卷的 `--volumes`。
 
-升级前停止服务并完整备份数据目录。例如执行 `docker compose stop z-webhook`，再执行 `docker compose cp z-webhook:/app/data ./z-webhook-backup`。更新 `IMAGE_TAG` 后拉取镜像并启动。需回退时改回上一镜像标签。若旧镜像与新库结构不兼容，先停止服务，再恢复升级前的完整数据目录并确保容器内的 `node` 用户可读写。
+升级前记录当前镜像对应的提交 SHA，停止服务并完整备份数据目录。例如执行 `docker compose stop z-webhook`，再执行 `docker compose cp z-webhook:/app/data ./z-webhook-backup`。拉取新的 `latest` 镜像并启动。需回退时将 `IMAGE_TAG` 设为升级前的提交 SHA。若旧镜像与新库结构不兼容，先停止服务，再恢复升级前的完整数据目录并确保容器内的 `node` 用户可读写。
 
 ## 镜像构建与验收
 
@@ -120,6 +120,6 @@ docker build --platform linux/amd64 -t jiuwusan/z-webhook:local .
 IMAGE_TAG=local docker compose up -d --pull never --wait
 ```
 
-GitHub Actions 在 PR、`master` 推送、版本标签推送及手动触发时构建 Linux amd64 镜像。镜像构建包含静态检查、TypeScript 编译和自动化测试。容器验收检查默认端口、非 root 运行、SQLite 写入、注入端口后重建仍保留数据以及同网络的健康检查。
+GitHub Actions 在 PR、`master` 推送及手动触发时构建 Linux amd64 镜像。镜像构建包含静态检查、TypeScript 编译和自动化测试。容器验收检查默认端口、非 root 运行、SQLite 写入、注入端口后重建仍保留数据以及同网络的健康检查。
 
-推送 `v1.2.3` 形式的版本标签时，工作流会在通过验收后使用仓库 Secret `DOCKERHUB_TOKEN` 将同一个镜像推送为版本标签和完整提交 SHA。普通分支和 PR 运行只执行构建验收。
+在 `master` 手动运行工作流并勾选 `publish`，通过验收后会使用仓库 Secret `DOCKERHUB_TOKEN` 发布同一个镜像的 `latest` 和完整提交 SHA 标签。推送分支和 PR 只执行构建验收。
