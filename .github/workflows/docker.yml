@@ -1,0 +1,93 @@
+name: Build and verify Docker image
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: jiuwusan/z-webhook
+  IMAGE_TAG: ${{ github.sha }}
+  COMPOSE_PROJECT_NAME: z-webhook-ci-${{ github.run_id }}-${{ github.run_attempt }}
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build and test the production image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: ${{ env.IMAGE }}:${{ env.IMAGE_TAG }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Create the isolated runner network
+        id: network
+        run: docker network create wk
+
+      - name: Verify default port and writable SQLite volume
+        env:
+          PORT: ''
+        run: |
+          docker compose up -d --pull never --wait --wait-timeout 60
+          docker compose exec -T --interactive=false z-webhook node -e 'if (process.getuid() === 0) process.exit(1)'
+          node scripts/smoke-container.mjs http://127.0.0.1:3000 initialize
+          docker compose down
+
+      - name: Verify injected port, network routing and volume persistence
+        env:
+          PORT: '3100'
+        run: |
+          docker compose up -d --pull never --wait --wait-timeout 60
+          node scripts/smoke-container.mjs http://127.0.0.1:3100 verify
+          docker run --rm --pull never --network wk "$IMAGE:$IMAGE_TAG" \
+            node scripts/healthcheck.cjs http://z-webhook:3100/api/health
+
+      - name: Show container logs on failure
+        if: failure() && steps.network.outcome == 'success'
+        run: docker compose logs --no-color
+
+      - name: Remove the isolated containers and test volume
+        if: always() && steps.network.outcome == 'success'
+        run: |
+          docker compose down --volumes
+          docker network rm wk
+
+      - name: Validate the release tag
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: '[[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ && ${#RELEASE_TAG} -le 128 ]]'
+
+      - name: Sign in to Docker Hub
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        uses: docker/login-action@v4
+        with:
+          username: jiuwusan
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Publish the verified image
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          docker tag "$IMAGE:$IMAGE_TAG" "$IMAGE:$RELEASE_TAG"
+          docker push "$IMAGE:$IMAGE_TAG"
+          docker push "$IMAGE:$RELEASE_TAG"

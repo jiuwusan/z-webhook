@@ -136,7 +136,7 @@
           <tbody>
             <tr><th scope="row">本地开发</th><td>与 z-media-workflow 对齐 Node.js 22 和 pnpm 12.26.0。提交 <code>pnpm-lock.yaml</code>，使用 <code>pnpm install --frozen-lockfile</code> 安装，<code>pnpm start:dev</code> 启动。默认地址为 <code>http://localhost:3000</code>。</td></tr>
             <tr><th scope="row">镜像构建</th><td>采用多阶段 Dockerfile。构建和运行阶段使用相同的 Node.js 22 Debian slim 基础镜像，为目标 Linux 架构安装 <code>better-sqlite3</code>。运行镜像包含编译产物、管理页面静态资源、数据库迁移和生产依赖，使用非 root 用户直接运行 NestJS 单进程。</td></tr>
-            <tr><th scope="row">构建验收与发布</th><td>GitHub Actions 执行 <code>pnpm lint</code>、<code>pnpm test</code>、<code>pnpm build</code>，构建镜像后以隔离数据卷启动，检查 SQLite 初始化和 <code>/api/health</code>。发布时将通过检查的镜像推送到 <code>jiuwusan/z-webhook</code>；生产 Compose 通过 <code>IMAGE_TAG</code> 选择明确的版本标签或提交标签。</td></tr>
+            <tr><th scope="row">构建验收与发布</th><td>GitHub Actions 构建 Linux amd64 镜像，镜像构建执行静态检查、编译和测试。容器验收覆盖默认端口、非 root 运行、持久卷写入、自定义端口及同网络访问。推送版本标签时，将通过验收的镜像以版本和提交 SHA 标签发布到 <code>jiuwusan/z-webhook</code>；生产 Compose 通过 <code>IMAGE_TAG</code> 指定发布标签。</td></tr>
             <tr><th scope="row">Compose 与数据卷</th><td>单服务 <code>z-webhook</code>，挂载持久卷到 <code>/app/data</code>，数据库位于 <code>/app/data/z-webhook.sqlite</code>。启动时完成迁移后才对外提供服务。健康检查调用容器内实际 <code>PORT</code> 上的 <code>/api/health</code>，并验证响应中的业务状态。</td></tr>
             <tr><th scope="row">升级与回退</th><td>升级前取得一致的 SQLite 备份，部署新标签后检查服务和现有配置。回退时切回上一镜像标签；旧版本与新结构不兼容时，从升级前的备份恢复。</td></tr>
           </tbody>

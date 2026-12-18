@@ -9,6 +9,7 @@
   "scripts": {
     "start:dev": "node --env-file-if-exists=.env --watch -r ts-node/register src/main.ts",
     "build": "tsc -p tsconfig.json",
+    "lint": "tsc -p tsconfig.json --noEmit && node scripts/check-js.mjs",
     "start": "node --env-file-if-exists=.env dist/main.js",
     "test": "pnpm build && node --test"
   },
