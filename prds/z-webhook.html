@@ -216,7 +216,7 @@ Content-Type: application/json
           <thead><tr><th scope="col">接口</th><th scope="col">用途</th></tr></thead>
           <tbody>
             <tr><th scope="row"><code>GET /api/setup/status</code>、<code>POST /api/setup/admin</code></th><td>首次初始化唯一管理员</td></tr>
-            <tr><th scope="row"><code>POST /api/auth/login</code>、<code>GET /api/auth/me</code>、<code>POST /api/auth/logout</code></th><td>登录、当前会话、注销；登录失败 5 次后锁定 10 分钟</td></tr>
+            <tr><th scope="row"><code>POST /api/auth/login</code>、<code>GET /api/auth/me</code>、<code>POST /api/auth/logout</code></th><td>登录、当前会话、注销。会话有效期为 8 小时；同一来源地址登录失败 5 次后锁定 10 分钟，登录成功清除失败次数。</td></tr>
             <tr><th scope="row"><code>GET/POST /api/channels</code>、<code>PUT/DELETE /api/channels/:id</code></th><td>渠道列表与维护；被项目引用的渠道删除前需二次确认并解除授权</td></tr>
             <tr><th scope="row"><code>POST /api/channels/:id/test</code></th><td>向指定渠道发送测试消息</td></tr>
             <tr><th scope="row"><code>GET/POST /api/apps</code>、<code>PUT/DELETE /api/apps/:id</code></th><td>接入项目维护。创建或编辑 App Key 配置时，提交投递模式和按优先级排列的渠道 ID，至少选一个渠道且每个渠道只能选一次。</td></tr>

@@ -1,6 +1,6 @@
 # Z Webhook
 
-Z Webhook 是基于 NestJS 和 SQLite 的统一消息通知服务。当前工程提供同源首页、健康检查和数据库初始化。
+Z Webhook 是基于 NestJS 和 SQLite 的统一消息通知服务。当前版本支持首次创建唯一管理员、登录与退出，并提供健康检查。
 
 ## 本地运行
 
@@ -11,14 +11,30 @@ pnpm install --frozen-lockfile
 pnpm start:dev
 ```
 
-访问 [首页](http://localhost:3000/) 或 [健康检查](http://localhost:3000/api/health)。
+首次访问 [首页](http://localhost:3000/) 时创建管理员，再用该账号登录。密码需为 8–128 位，包含字母和数字。服务通过 HttpOnly Cookie 维持 8 小时会话；重启后需要重新登录。来自同一来源地址的登录失败达到 5 次后锁定 10 分钟，登录成功清除失败次数。
 
 | 环境变量 | 默认值 | 用途 |
 | --- | --- | --- |
 | `PORT` | `3000` | HTTP 监听端口，范围 1–65535。服务监听 `0.0.0.0`。 |
 | `DATABASE_PATH` | `data/z-webhook.sqlite` | SQLite 文件路径。相对路径以进程工作目录为基准，目录在启动时创建。 |
+| `AUTH_COOKIE_SECURE` | 生产环境和 HTTPS 请求启用 | `true` 强制开启 Secure Cookie，`false` 用于受控的 HTTP 调试。 |
 
 开发和构建后的启动命令均可从进程环境或工作目录的 `.env` 读取配置，进程环境优先。部署时挂载 SQLite 文件所在的目录以保留数据。
+
+首次初始化应在受控网络完成。反向代理部署时，登录限流默认使用服务实际连接对端的 IP；通过同一代理进入的登录请求共享该计数。初始化、登录和退出的写请求均须携带 `X-Webhook-Request: 1`。
+
+## 后端目录
+
+`src/` 沿用 z-media-workflow 后端的分层。项目根目录为独立 NestJS 应用，管理页面资源位于 `public/`。
+
+| 目录 | 职责 |
+| --- | --- |
+| `src/controller/` | HTTP 路由、请求校验与响应 |
+| `src/service/` | 管理员业务、会话、限流与健康检查 |
+| `src/util/` | 请求、Cookie、业务错误和运行配置工具 |
+| `src/model/` | 数据模型与版本化迁移 |
+| `src/database/` | TypeORM 与 SQLite 连接配置 |
+| `src/middleware/` | 全局 HTTP 异常过滤 |
 
 ## 构建与验证
 

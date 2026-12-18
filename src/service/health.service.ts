@@ -1,15 +1,13 @@
-import { Controller, Get, Header, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
-@Controller('api/health')
-export class HealthController {
-  private readonly logger = new Logger(HealthController.name);
+@Injectable()
+export class HealthService {
+  private readonly logger = new Logger(HealthService.name);
 
   constructor(private readonly database: DataSource) {}
 
-  /** 返回服务及 SQLite 的可用状态，供部署探针使用。 */
-  @Get()
-  @Header('Cache-Control', 'no-store')
+  /** 检查进程能否执行 SQLite 查询。 */
   async check() {
     try {
       await this.database.query('SELECT 1');

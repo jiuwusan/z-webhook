@@ -23,6 +23,7 @@
     "typeorm": "^1.1.4"
   },
   "devDependencies": {
+    "@types/express": "^5",
     "@types/node": "^22",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3"

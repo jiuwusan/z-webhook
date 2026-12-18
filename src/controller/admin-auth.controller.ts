@@ -1,0 +1,63 @@
+import { Body, Controller, Get, Header, HttpCode, Post, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { AdminAuthService } from '../service/admin-auth.service';
+import { AdminSessions, sessionLifetime } from '../service/admin-sessions';
+import { ApiError } from '../util/api-error';
+import { readCredentials, readToken, requireWriteHeader, sessionCookie, sessionCookieOptions } from '../util/auth-request';
+
+@Controller('api')
+export class AdminAuthController {
+  constructor(private readonly auth: AdminAuthService, private readonly sessions: AdminSessions) {}
+
+  /** 读取首次初始化状态。 */
+  @Get('setup/status')
+  @Header('Cache-Control', 'no-store')
+  async status() {
+    return { code: 200, message: '成功', data: { initialized: await this.auth.initialized() } };
+  }
+
+  /** 保存唯一管理员，不在初始化响应中返回凭据。 */
+  @Post('setup/admin')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  async setup(@Req() request: Request, @Body() body: unknown) {
+    await this.auth.setup(readCredentials(request, body));
+    return { code: 200, message: '成功' };
+  }
+
+  /** 校验账号密码并颁发 HttpOnly Cookie。 */
+  @Post('auth/login')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  async login(
+    @Req() request: Request,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const source = request.ip ?? request.socket.remoteAddress ?? 'unknown';
+    const username = await this.auth.authenticate(readCredentials(request, body), source);
+    const token = this.sessions.create(username, readToken(request));
+    response.cookie(sessionCookie, token, { ...sessionCookieOptions(request), maxAge: sessionLifetime });
+    return { code: 200, message: '成功', data: { username } };
+  }
+
+  /** 返回当前会话的管理员身份。 */
+  @Get('auth/me')
+  @Header('Cache-Control', 'no-store')
+  me(@Req() request: Request) {
+    const user = this.sessions.user(readToken(request));
+    if (!user) throw new ApiError(1401, '请先登录');
+    return { code: 200, message: '成功', data: user };
+  }
+
+  /** 作废会话并在浏览器中清除 Cookie。 */
+  @Post('auth/logout')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  logout(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    requireWriteHeader(request);
+    this.sessions.revoke(readToken(request));
+    response.clearCookie(sessionCookie, sessionCookieOptions(request));
+    return { code: 200, message: '成功' };
+  }
+}

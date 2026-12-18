@@ -8,7 +8,7 @@ const { test } = require('node:test');
 const { NestFactory } = require('@nestjs/core');
 const { DataSource } = require('typeorm');
 const { AppModule } = require('../dist/app.module');
-const { readPort } = require('../dist/config');
+const { readPort } = require('../dist/util/config');
 
 test('PORT 默认是 3000，支持覆盖并拒绝无效端口', () => {
   assert.equal(readPort(undefined), 3000);

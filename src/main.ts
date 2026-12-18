@@ -4,7 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'node:path';
 import { AppModule } from './app.module';
-import { readPort } from './config';
+import { readPort } from './util/config';
 
 /** 完成数据库迁移后启动 HTTP 服务和同源页面。 */
 async function bootstrap(): Promise<void> {

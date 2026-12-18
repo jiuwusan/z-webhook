@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { DataSourceOptions } from 'typeorm';
-import { InitializeSchema1797577200000 } from './migrations/1797577200000_initialize_schema';
+import { InitializeSchema1797577200000 } from '../model/migrations/1797577200000_initialize_schema';
 
 /** 准备数据库目录，并通过显式迁移管理 SQLite 结构。 */
 export function databaseOptions(path = process.env.DATABASE_PATH ?? 'data/z-webhook.sqlite'): DataSourceOptions {

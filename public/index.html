@@ -4,16 +4,47 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Z Webhook</title>
-  <style>
-    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
-    body { margin: 0; padding: clamp(1.5rem, 6vw, 4rem); }
-    h1 { margin: 0 0 1rem; }
-  </style>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/auth.js" defer></script>
 </head>
 <body>
+  <header class="topbar">
+    <a class="brand" href="/">Z Webhook</a>
+    <div class="account" id="account" hidden>
+      <span id="username-label"></span>
+      <button class="secondary" id="logout" type="button">退出登录</button>
+    </div>
+  </header>
   <main>
-    <h1>Z Webhook</h1>
-    <a href="/api/health">查看健康状态</a>
+    <section class="card loading" id="loading" aria-live="polite">
+      <p id="loading-message">正在检查登录状态…</p>
+      <button class="secondary" id="retry" type="button" hidden>重试</button>
+    </section>
+
+    <section class="card auth" id="auth" aria-labelledby="auth-title" hidden>
+      <h1 id="auth-title">管理员登录</h1>
+      <form id="auth-form">
+        <div class="field">
+          <label for="username">账号</label>
+          <input id="username" name="username" autocomplete="username" maxlength="64" required>
+        </div>
+        <div class="field">
+          <label for="password">密码</label>
+          <input type="password" id="password" name="password" autocomplete="current-password" maxlength="128" required>
+          <p id="password-hint" class="hint" hidden>8–128 位，包含字母和数字。</p>
+        </div>
+        <p class="error" id="form-error" role="alert" hidden></p>
+        <button class="primary" id="submit" type="submit">登录</button>
+      </form>
+    </section>
+
+    <section class="dashboard" id="dashboard" aria-labelledby="dashboard-title" hidden>
+      <div class="card overview">
+        <h1 id="dashboard-title">概览</h1>
+        <a class="secondary" href="/api/health">查看服务状态</a>
+      </div>
+      <p class="error" id="dashboard-error" role="alert" hidden></p>
+    </section>
   </main>
 </body>
 </html>
