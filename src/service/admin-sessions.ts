@@ -38,6 +38,11 @@ export class AdminSessions {
     if (token) this.sessions.delete(token);
   }
 
+  /** 管理员密码变更后让所有旧会话失效。 */
+  revokeAll(): void {
+    this.sessions.clear();
+  }
+
   /** 为本次校验预留次数，限制同一来源的并发密码尝试。 */
   beginLogin(source: string): (success?: boolean) => void {
     const now = Date.now();

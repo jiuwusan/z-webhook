@@ -15,7 +15,7 @@ const { ProjectRateLimit } = require('../dist/service/project-rate-limit.service
 test('通知限流按项目计数，达到 60 次后等待窗口到期', (context) => {
   let now = 100_000;
   context.mock.method(Date, 'now', () => now);
-  const limits = new ProjectRateLimit();
+  const limits = new ProjectRateLimit({ read: () => ({ requestsPerMinute: 60 }) });
   for (let count = 0; count < 60; count++) limits.allow(1);
   assert.throws(() => limits.allow(1), { code: 1429 });
   limits.allow(2);

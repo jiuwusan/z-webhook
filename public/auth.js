@@ -4,7 +4,7 @@ const username = element('username');
 const password = element('password');
 const submit = element('submit');
 const logout = element('logout');
-const adminPanels = ['overview', 'channels', 'projects'];
+const adminPanels = ['overview', 'channels', 'projects', 'logs', 'settings'];
 let view = 'loading';
 let checkingSession = false;
 
@@ -51,6 +51,7 @@ function showView(next, user) {
   element('dashboard').hidden = !authenticated;
   element('account').hidden = !authenticated;
   element('username-label').textContent = authenticated ? user.username : '';
+  if (authenticated) window.dispatchEvent(new Event('admin:ready'));
   if (leavingDashboard) {
     window.dispatchEvent(new Event('admin:signed-out'));
     selectAdminPanel('overview');

@@ -7,9 +7,11 @@
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/channels.css">
   <link rel="stylesheet" href="/projects.css">
+  <link rel="stylesheet" href="/operations.css">
   <script src="/auth.js" defer></script>
   <script src="/channels.js" defer></script>
   <script src="/projects.js" defer></script>
+  <script src="/operations.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -48,12 +50,28 @@
           <button type="button" id="nav-overview" aria-current="page">概览</button>
           <button type="button" id="nav-channels">通知渠道</button>
           <button type="button" id="nav-projects">接入项目</button>
+          <button type="button" id="nav-logs">发送记录</button>
+          <button type="button" id="nav-settings">系统设置</button>
         </nav>
         <div class="workspace-content">
-          <div class="card overview" id="overview-panel">
-            <h1>概览</h1>
-            <a class="secondary" href="/api/health">查看服务状态</a>
-          </div>
+          <section id="overview-panel" aria-labelledby="overview-title">
+            <div class="channels-heading">
+              <h1 id="overview-title">概览</h1>
+              <a class="secondary" href="/api/health">查看服务状态</a>
+            </div>
+            <div class="metric-grid">
+              <div class="card metric"><span>今日发送量</span><strong id="today-attempted">—</strong></div>
+              <div class="card metric"><span>今日成功率</span><strong id="today-success">—</strong></div>
+              <div class="card metric"><span>通知渠道</span><strong id="channel-count">—</strong></div>
+              <div class="card metric"><span>接入项目</span><strong id="project-count">—</strong></div>
+            </div>
+            <p id="overview-timezone" class="hint overview-timezone" hidden></p>
+            <p id="overview-error" class="error" role="alert" hidden></p>
+            <section class="card operations-card" aria-labelledby="recent-failures-title">
+              <h2 id="recent-failures-title">最近失败记录</h2>
+              <div id="recent-failures" class="log-list" aria-live="polite"></div>
+            </section>
+          </section>
           <section id="channels-panel" aria-labelledby="channels-title" hidden>
             <div class="channels-heading">
               <h1 id="channels-title">通知渠道</h1>
@@ -69,6 +87,66 @@
             </div>
             <p class="channel-feedback" id="projects-feedback" role="status" hidden></p>
             <div class="channel-grid" id="project-list" aria-busy="false"></div>
+          </section>
+          <section id="logs-panel" aria-labelledby="logs-title" hidden>
+            <div class="channels-heading"><h1 id="logs-title">发送记录</h1></div>
+            <form class="card operations-card log-filters" id="log-filters">
+              <label class="field">接入项目 <select id="log-project"><option value="">全部项目</option></select></label>
+              <label class="field">通知渠道 <select id="log-channel"><option value="">全部渠道</option></select></label>
+              <label class="field">结果
+                <select id="log-result">
+                  <option value="">全部结果</option><option value="success">成功</option><option value="failure">失败</option>
+                </select>
+              </label>
+              <label class="field">开始时间 <input id="log-from" type="datetime-local"></label>
+              <label class="field">结束时间 <input id="log-to" type="datetime-local"></label>
+              <div class="channel-actions">
+                <button type="button" class="secondary" id="reset-log-filters">清除</button>
+                <button type="submit" class="primary">筛选</button>
+              </div>
+            </form>
+            <p id="logs-feedback" class="channel-feedback" role="status" hidden></p>
+            <div id="logs-list" class="log-list" aria-busy="false"></div>
+            <div class="log-pagination" aria-label="发送记录分页">
+              <span id="logs-page-label" class="hint" aria-live="polite"></span>
+              <div class="channel-actions">
+                <button type="button" class="secondary" id="logs-prev" disabled>上一页</button>
+                <button type="button" class="secondary" id="logs-next" disabled>下一页</button>
+              </div>
+            </div>
+          </section>
+          <section id="settings-panel" aria-labelledby="settings-title" hidden>
+            <div class="channels-heading"><h1 id="settings-title">系统设置</h1></div>
+            <div class="settings-grid">
+              <section class="card operations-card">
+                <h2>记录与限流</h2>
+                <form id="settings-form">
+                  <label class="field">记录保留天数
+                    <input type="number" id="retention-days" min="7" max="180" required>
+                    <span class="hint">服务启动时及每小时清理过期记录。</span>
+                  </label>
+                  <label class="field">每项目每分钟通知次数
+                    <input type="number" id="requests-per-minute" min="1" max="9007199254740991" required>
+                  </label>
+                  <p class="channel-feedback" id="settings-feedback" role="status" hidden></p>
+                  <div><button class="primary" type="submit" id="save-settings" disabled>保存设置</button></div>
+                </form>
+              </section>
+              <section class="card operations-card">
+                <h2>修改管理员密码</h2>
+                <form id="password-form">
+                  <label class="field">当前密码
+                    <input type="password" id="current-password" autocomplete="current-password" maxlength="128" required>
+                  </label>
+                  <label class="field">新密码
+                    <input type="password" id="new-password" autocomplete="new-password" minlength="8" maxlength="128" required>
+                    <span class="hint">8–128 位，包含字母和数字。保存后需重新登录。</span>
+                  </label>
+                  <p class="error" id="password-feedback" role="alert" hidden></p>
+                  <div><button class="primary" type="submit" id="save-password">修改密码</button></div>
+                </form>
+              </section>
+            </div>
           </section>
           <p class="error" id="dashboard-error" role="alert" hidden></p>
         </div>
@@ -177,6 +255,25 @@ Content-Type: application/json
     <div class="channel-actions">
       <button type="button" class="secondary" data-close="project-key">关闭</button>
       <button type="button" class="primary" id="copy-project-key">复制 Key</button>
+    </div>
+  </dialog>
+  <dialog id="log-detail" class="log-dialog" aria-labelledby="log-detail-title">
+    <h2 id="log-detail-title">发送详情</h2>
+    <dl id="log-detail-fields" class="log-detail-fields"></dl>
+    <p id="log-detail-message" class="hint" role="status" hidden></p>
+    <pre id="log-detail-content" class="log-detail-content" hidden></pre>
+    <div class="channel-actions">
+      <button type="button" class="secondary" data-close="log-detail">关闭</button>
+      <button type="button" class="primary" id="log-detail-resend" hidden>重发失败消息</button>
+    </div>
+  </dialog>
+  <dialog id="resend-dialog" aria-labelledby="resend-title">
+    <h2 id="resend-title">重发失败消息</h2>
+    <p id="resend-description"></p>
+    <p id="resend-feedback" class="channel-feedback" role="status" hidden></p>
+    <div class="channel-actions">
+      <button type="button" class="secondary" data-close="resend-dialog">关闭</button>
+      <button type="button" class="primary" id="send-retry">确认重发</button>
     </div>
   </dialog>
 </body>

@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import type { ChannelInput, ChannelRow } from '../model/channel.model';
 import { ApiError } from '../util/api-error';
-import { WebhookDeliveryService } from './webhook-delivery.service';
+import { RecordedDeliveryService } from './recorded-delivery.service';
 
 type ChannelWithUsage = ChannelRow & { project_count: number };
 
@@ -23,7 +24,7 @@ function publicChannel(row: ChannelWithUsage) {
 
 @Injectable()
 export class ChannelService {
-  constructor(private readonly database: DataSource, private readonly delivery: WebhookDeliveryService) {}
+  constructor(private readonly database: DataSource, private readonly delivery: RecordedDeliveryService) {}
 
   /** 返回渠道列表与引用数，完整凭据留在服务端。 */
   async list() {
@@ -78,7 +79,7 @@ export class ChannelService {
   async test(id: number, content: string) {
     const channel = await this.channel(id);
     if (!channel.enabled) throw new ApiError(1409, '请先启用渠道');
-    const result = await this.delivery.send(channel, { title: 'Z Webhook 测试通知', content });
+    const { result } = await this.delivery.send(randomUUID(), channel, { title: 'Z Webhook 测试通知', content });
     return { ...result, sentAt: new Date().toISOString() };
   }
 

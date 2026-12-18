@@ -221,8 +221,9 @@ Content-Type: application/json
             <tr><th scope="row"><code>POST /api/channels/:id/test</code></th><td>向已保存且启用的渠道发送测试消息；可选 <code>content</code> 用于包含机器人要求的关键词，返回 <code>data.ok</code> 和失败原因。</td></tr>
             <tr><th scope="row"><code>GET/POST /api/apps</code>、<code>PUT/DELETE /api/apps/:id</code></th><td>接入项目维护。创建或编辑时提交 <code>name</code>、<code>code</code>、<code>enabled</code>、<code>deliveryMode</code> 和按优先级排列的 <code>channelIds</code>，可填 <code>remark</code>。至少选一个渠道且每个渠道只能选一次。</td></tr>
             <tr><th scope="row"><code>POST /api/apps/:id/reset-key</code></th><td>重置 App Key，沿用当前渠道与投递模式。旧 Key 立即失效，新 Key 仅返回一次。</td></tr>
-            <tr><th scope="row"><code>GET /api/logs</code>、<code>POST /api/logs/:id/resend</code></th><td>分页筛选发送记录；对失败记录手动重发</td></tr>
-            <tr><th scope="row"><code>GET/PUT /api/settings</code></th><td>记录保留天数、限流阈值</td></tr>
+            <tr><th scope="row"><code>GET /api/logs</code>、<code>GET /api/logs/:id</code>、<code>POST /api/logs/:id/resend</code></th><td>分页筛选、查询详情、对失败记录手动重发。重发沿用原渠道的当前配置，原渠道须启用，投递结果单独记录。</td></tr>
+            <tr><th scope="row"><code>GET /api/overview</code></th><td>按服务部署时区的自然日统计投递量与成功率，返回渠道数、接入项目数及最近 10 条失败记录。</td></tr>
+            <tr><th scope="row"><code>GET/PUT /api/settings</code>、<code>PUT /api/auth/password</code></th><td>管理记录保留天数和项目限流阈值；修改密码须验证当前密码，成功后撤销旧管理员会话。</td></tr>
             <tr><th scope="row"><code>GET /api/health</code></th><td>公开健康检查（容器探针与冒烟验证）</td></tr>
           </tbody>
         </table>
@@ -331,7 +332,7 @@ Content-Type: application/json
         <li>按优先级发送时，默认渠道成功则只尝试一次；默认渠道失败或超时则依次尝试下一启用渠道，首次成功即结束；验证所有可用渠道均失败时返回完整尝试记录。</li>
         <li>全部发送时，每个已选且启用的渠道都尝试一次，覆盖单渠道失败和部分成功；同时验证两种模式均跳过停用渠道，无可用渠道时 <code>attempted: 0</code>。</li>
         <li><code>POST /api/v1/notify</code> 拒绝渠道和投递模式参数（<code>1400</code>）；验证限流（<code>1429</code>）和飞书、钉钉签名。</li>
-        <li>每次投递生成发送记录，可筛选、查看详情、重发失败记录；超过保留期的记录被自动清理。</li>
+        <li>每次投递生成发送记录，可筛选、查看详情、重发失败记录；服务启动时及每小时清理超过保留期的记录。渠道测试和手动重发计入投递统计。</li>
         <li>日志与接口响应中不出现完整 Webhook token、签名密钥或 App Key。</li>
         <li>开发和生产均验证默认监听 <code>3000</code>，Compose 映射为 <code>3000:3000</code>。部署于 <code>wk</code> 网络后，同网络项目默认通过 <code>http://z-webhook:3000/api/v1/notify</code> 调用；覆盖 <code>PORT</code> 后验证映射、健康检查和同网络调用均使用新端口。</li>
       </ul>

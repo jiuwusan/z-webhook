@@ -60,6 +60,20 @@ Content-Type: application/json
 
 返回中的 `attempted` 与 `succeeded` 分别为实际尝试和成功次数，`results` 按配置优先级给出逐渠道结果。通知接口默认每项目每分钟最多 60 次，实际尝试的投递以同一 `requestId` 写入 SQLite。
 
+## 发送记录与系统设置
+
+发送记录支持按项目、渠道、结果和时间查询，并展示完整消息正文、失败原因和耗时。管理员可用原渠道的当前配置重发失败消息。重发写入一条新记录，保留原记录；原渠道已停用或删除时不能重发。概览按服务部署时区的自然日统计投递次数和成功率，渠道测试及手动重发也计入统计。
+
+| 管理接口 | 功能 |
+| --- | --- |
+| `GET /api/logs` | 支持 `projectId`、`channelId`、`result`（`success` / `failure`）、`from`、`to`、`page` 和 `pageSize`。时间使用 UTC ISO 格式，起始包含、结束排除。 |
+| `GET /api/logs/:id`、`POST /api/logs/:id/resend` | 读取详情和重发失败记录。重发可提交原始 `requestId` 校验记录身份。 |
+| `GET /api/overview` | 今日统计和最近十条失败记录。 |
+| `GET/PUT /api/settings` | 读取或更新记录保留天数 `retentionDays` 和每项目每分钟限流 `requestsPerMinute`。 |
+| `PUT /api/auth/password` | 提交 `currentPassword` 和 `newPassword` 修改密码；成功后所有旧管理员会话失效。 |
+
+保留天数默认 30 天，可设置为 7–180 天。服务启动时和此后每小时清理一次。调整限流后，下一次通知立即采用新阈值，保留当分钟已用额度。
+
 ## 后端目录
 
 `src/` 沿用 z-media-workflow 后端的分层。项目根目录为独立 NestJS 应用，管理页面资源位于 `public/`。

@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { DataSourceOptions } from 'typeorm';
 import { InitializeSchema1797577200000 } from '../model/migrations/1797577200000_initialize_schema';
+import { ExtendSendLogs1797663600000 } from '../model/migrations/1797663600000_extend_send_logs';
 
 /** 准备数据库目录，并通过显式迁移管理 SQLite 结构。 */
 export function databaseOptions(path = process.env.DATABASE_PATH ?? 'data/z-webhook.sqlite'): DataSourceOptions {
@@ -16,7 +17,7 @@ export function databaseOptions(path = process.env.DATABASE_PATH ?? 'data/z-webh
     type: 'better-sqlite3',
     database,
     enableWAL: true,
-    migrations: [InitializeSchema1797577200000],
+    migrations: [InitializeSchema1797577200000, ExtendSendLogs1797663600000],
     migrationsRun: true,
     synchronize: false,
   };

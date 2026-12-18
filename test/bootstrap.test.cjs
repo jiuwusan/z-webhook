@@ -18,7 +18,7 @@ test('PORT 默认是 3000，支持覆盖并拒绝无效端口', () => {
   }
 });
 
-test('空库启动后可访问健康检查，重启保留数据且只执行一次迁移', async () => {
+test('空库启动后可访问健康检查，重启保留数据且各迁移只执行一次', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'z-webhook-'));
   const previousPath = process.env.DATABASE_PATH;
   process.env.DATABASE_PATH = join(directory, 'data', 'webhook.sqlite');
@@ -45,7 +45,7 @@ test('空库启动后可访问健康检查，重启保留数据且只执行一�
     assert.deepEqual(await reopened.query('SELECT name, value FROM system_configs'), [
       { name: 'test.setting', value: '{}' },
     ]);
-    assert.deepEqual(await reopened.query('SELECT COUNT(*) AS count FROM migrations'), [{ count: 1 }]);
+    assert.deepEqual(await reopened.query('SELECT COUNT(*) AS count FROM migrations'), [{ count: 2 }]);
   } finally {
     try {
       await app?.close();

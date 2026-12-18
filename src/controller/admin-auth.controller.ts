@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Header, HttpCode, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Post, Put, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AdminAuthService } from '../service/admin-auth.service';
+import { AdminGuard } from '../middleware/admin.guard';
 import { AdminSessions, sessionLifetime } from '../service/admin-sessions';
 import { ApiError } from '../util/api-error';
 import { readCredentials, readToken, requireWriteHeader, sessionCookie, sessionCookieOptions } from '../util/auth-request';
@@ -35,10 +36,30 @@ export class AdminAuthController {
     @Res({ passthrough: true }) response: Response,
   ) {
     const source = request.ip ?? request.socket.remoteAddress ?? 'unknown';
-    const username = await this.auth.authenticate(readCredentials(request, body), source);
-    const token = this.sessions.create(username, readToken(request));
+    const { username, token } = await this.auth.login(readCredentials(request, body), source, readToken(request));
     response.cookie(sessionCookie, token, { ...sessionCookieOptions(request), maxAge: sessionLifetime });
     return { code: 200, message: '成功', data: { username } };
+  }
+
+  /** 修改密码后撤销旧会话并清除当前浏览器 Cookie。 */
+  @Put('auth/password')
+  @UseGuards(AdminGuard)
+  @Header('Cache-Control', 'no-store')
+  async changePassword(
+    @Req() request: Request,
+    @Body() body: { currentPassword?: unknown; newPassword?: unknown } | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const current = body?.currentPassword;
+    const next = body?.newPassword;
+    if (!request.is('application/json') || typeof current !== 'string' || !current || current.length > 128
+      || typeof next !== 'string' || next.length < 8 || next.length > 128) {
+      throw new ApiError(1400, '请输入当前密码和 8–128 位的新密码');
+    }
+    const source = request.ip ?? request.socket.remoteAddress ?? 'unknown';
+    await this.auth.changePassword(current, next, source);
+    response.clearCookie(sessionCookie, sessionCookieOptions(request));
+    return { code: 200, message: '成功' };
   }
 
   /** 返回当前会话的管理员身份。 */

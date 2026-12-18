@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { DataSource } from 'typeorm';
+import { sqliteConnection } from '../database/sqlite-connection';
 import type { AdminCredentials, StoredAdmin } from '../model/admin-auth.model';
 import { ApiError } from '../util/api-error';
 import { AdminSessions } from './admin-sessions';
@@ -15,6 +16,15 @@ function deriveKey(password: string, salt: Buffer): Promise<Buffer> {
       else resolve(hash);
     });
   });
+}
+
+async function makeAdmin(username: string, password: string): Promise<StoredAdmin> {
+  if (password.length < 8 || password.length > 128 || !/[a-z]/i.test(password) || !/\d/.test(password)) {
+    throw new ApiError(1400, '密码须为 8–128 位，且包含字母和数字');
+  }
+  const salt = randomBytes(16);
+  const hash = await deriveKey(password, salt);
+  return { username, passwordSalt: salt.toString('hex'), passwordHash: hash.toString('hex') };
 }
 
 @Injectable()
@@ -32,13 +42,7 @@ export class AdminAuthService {
   /** 原子创建唯一管理员，保证并发初始化时只接受一份凭据。 */
   async setup({ username, password }: AdminCredentials): Promise<void> {
     if (await this.initialized()) throw new ApiError(1409, '管理员已初始化');
-    if (password.length < 8 || !/[a-z]/i.test(password) || !/\d/.test(password)) {
-      throw new ApiError(1400, '密码须为 8–128 位，且包含字母和数字');
-    }
-
-    const salt = randomBytes(16);
-    const hash = await deriveKey(password, salt);
-    const admin: StoredAdmin = { username, passwordSalt: salt.toString('hex'), passwordHash: hash.toString('hex') };
+    const admin = await makeAdmin(username, password);
     const created: Array<{ name: string }> = await this.database.query(
       'INSERT INTO system_configs (name, value) VALUES (?, ?) ON CONFLICT(name) DO NOTHING RETURNING name',
       [adminConfig, JSON.stringify(admin)],
@@ -46,8 +50,30 @@ export class AdminAuthService {
     if (!created.length) throw new ApiError(1409, '管理员已初始化');
   }
 
-  /** 校验凭据并计入来源的登录失败记录。 */
-  async authenticate({ username, password }: AdminCredentials, source: string): Promise<string> {
+  /** 校验同一版本的管理员凭据后签发会话。 */
+  async login({ username, password }: AdminCredentials, source: string, previousToken: string | undefined) {
+    const admin = await this.verify(password, source, username);
+    const current = sqliteConnection(this.database)
+      .prepare("SELECT name FROM system_configs WHERE name = ? AND json_extract(value, '$.passwordHash') = ?")
+      .get(adminConfig, admin.passwordHash);
+    if (!current) throw new ApiError(2401, '账号或密码错误');
+    return { username: admin.username, token: this.sessions.create(admin.username, previousToken) };
+  }
+
+  /** 确认当前密码，再原子更新凭据并撤销会话。 */
+  async changePassword(current: string, next: string, source: string): Promise<void> {
+    if (current === next) throw new ApiError(1400, '新密码须与当前密码不同');
+    const admin = await this.verify(current, source);
+    const replacement = await makeAdmin(admin.username, next);
+    const changed = sqliteConnection(this.database).prepare(`
+      UPDATE system_configs SET value = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE name = ? AND json_extract(value, '$.passwordHash') = ?
+    `).run(JSON.stringify(replacement), adminConfig, admin.passwordHash);
+    if (!changed.changes) throw new ApiError(1409, '管理员密码已变更，请重新登录');
+    this.sessions.revokeAll();
+  }
+
+  private async verify(password: string, source: string, username?: string): Promise<StoredAdmin> {
     const finish = this.sessions.beginLogin(source);
     let success: boolean | undefined;
     try {
@@ -56,10 +82,10 @@ export class AdminAuthService {
         success = false;
       } else {
         const hash = await deriveKey(password, Buffer.from(admin.passwordSalt, 'hex'));
-        success = timingSafeEqual(hash, Buffer.from(admin.passwordHash, 'hex')) && username === admin.username;
+        success = timingSafeEqual(hash, Buffer.from(admin.passwordHash, 'hex')) && (username === undefined || username === admin.username);
       }
-      if (!success) throw new ApiError(2401, '账号或密码错误');
-      return username;
+      if (!admin || !success) throw new ApiError(2401, username === undefined ? '当前密码错误' : '账号或密码错误');
+      return admin;
     } finally {
       finish(success);
     }
