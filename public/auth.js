@@ -14,6 +14,7 @@ function showMessage(id, message) {
 }
 
 function showView(next, user) {
+  const leavingDashboard = view === 'dashboard' && next !== 'dashboard';
   view = next;
   const authenticated = view === 'dashboard';
   element('loading').hidden = view !== 'loading';
@@ -21,6 +22,7 @@ function showView(next, user) {
   element('dashboard').hidden = !authenticated;
   element('account').hidden = !authenticated;
   element('username-label').textContent = authenticated ? user.username : '';
+  if (leavingDashboard) window.dispatchEvent(new Event('admin:signed-out'));
   showMessage('form-error', '');
   showMessage('dashboard-error', '');
   if (view === 'loading' || authenticated) return;

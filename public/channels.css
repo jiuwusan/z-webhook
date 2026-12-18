@@ -1,0 +1,37 @@
+.workspace { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 24px; align-items: start; }
+.workspace-content { min-width: 0; }
+.admin-nav { display: grid; gap: 6px; padding: 8px; background: #fff; border: 1px solid var(--border); border-radius: 12px; }
+.admin-nav button { border: 0; background: transparent; color: #46566b; text-align: left; }
+.admin-nav button:hover, .admin-nav button[aria-current] { background: #e8f3f3; color: var(--accent); }
+.admin-nav button[aria-current] { font-weight: 650; }
+.channels-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+.channels-heading h1 { margin: 0; }
+.channel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; }
+.channel-card { min-width: 0; padding: 16px; border-radius: 12px; }
+.channel-card h2 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.channel-card p { margin-top: 8px; overflow-wrap: anywhere; }
+.channel-card header { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
+.channel-card .channel-actions { justify-content: start; margin-top: 16px; }
+.channel-card .secondary { min-height: 36px; font-size: .86rem; }
+.channel-badge { color: #3c5360; background: #eff2f6; border-radius: 999px; padding: 4px 8px; white-space: nowrap; font-size: .8rem; }
+.channel-badge.enabled { color: #19614d; background: #e2f5eb; }
+.channel-feedback { margin-bottom: 12px; color: #27594e; font-size: .9rem; }
+.channel-feedback.error { color: #952827; }
+.channel-actions { display: flex; justify-content: end; flex-wrap: wrap; gap: 8px; }
+.channel-empty { padding: 20px; color: #5c6a7e; }
+dialog { width: min(calc(100% - 32px), 520px); max-height: calc(100% - 24px); overflow: auto; padding: 22px; border: 1px solid var(--border); border-radius: 14px; color: inherit; }
+dialog::backdrop { background: #14233366; }
+dialog h2 { margin: 0 0 16px; font-size: 1.25rem; }
+dialog form { gap: 14px; }
+dialog > p { margin-bottom: 12px; }
+dialog select, dialog textarea { width: 100%; min-height: 44px; padding: .6rem .75rem; color: inherit; font: inherit; background: white; border: 1px solid #aab8c9; border-radius: 8px; }
+dialog textarea { resize: vertical; }
+.channel-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; }
+.checkbox { display: flex; align-items: center; gap: 8px; font-size: .9rem; }
+.checkbox input { width: 16px; min-height: 16px; }
+.danger { color: #fff; background: #a33130; border: 1px solid #a33130; }
+@media (max-width: 620px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .admin-nav { display: flex; }
+  .channel-fields { grid-template-columns: minmax(0, 1fr); }
+}
