@@ -109,11 +109,11 @@
         <table>
           <thead><tr><th scope="col">层</th><th scope="col">选型</th><th scope="col">说明</th></tr></thead>
           <tbody>
-            <tr><th scope="row">后端</th><td>NestJS + TypeScript</td><td>开发和生产均监听 <code>0.0.0.0</code>，读取环境变量 <code>PORT</code>，默认使用 <code>3000</code></td></tr>
+            <tr><th scope="row">后端</th><td>NestJS + TypeScript</td><td>开发和生产均固定监听 <code>0.0.0.0:9000</code></td></tr>
             <tr><th scope="row">管理页面</th><td>由 NestJS 托管 HTML、CSS 和 JavaScript</td><td>管理页面与 API 同源，随服务一起部署</td></tr>
             <tr><th scope="row">持久化</th><td>SQLite，使用 TypeORM 和 <code>better-sqlite3</code></td><td>数据库文件 <code>data/z-webhook.sqlite</code>，容器通过卷挂载持久化；启动时执行显式迁移，关闭自动结构同步，开启 WAL</td></tr>
             <tr><th scope="row">会话与限流</th><td>进程内存</td><td>维护管理员会话、登录失败计数和项目接口限流计数；渠道授权和 App Key 校验直接查 SQLite</td></tr>
-            <tr><th scope="row">部署</th><td>Docker Compose，单容器单进程</td><td>开发和生产的默认端口映射均为 <code>3000:3000</code>。Compose 将 <code>PORT</code> 注入容器，并同步设置宿主机和容器端口</td></tr>
+            <tr><th scope="row">部署</th><td>Docker Compose，单容器单进程</td><td>端口固定映射为 <code>9000:9000</code></td></tr>
           </tbody>
         </table>
       </div>
@@ -123,9 +123,6 @@
       <div class="rule">
         <strong>重启行为</strong>。服务重启后管理员需要重新登录，限流计数重新开始。渠道配置和 App Key 授权从 SQLite 恢复。首版采用单实例部署。
       </div>
-      <div class="rule">
-        <strong>端口配置</strong>。在部署环境或 Compose 的 <code>.env</code> 中设置 <code>PORT</code>。例如 <code>PORT=3100</code> 时，服务监听 <code>3100</code>，Compose 映射为 <code>3100:3100</code>，容器健康检查和同网络调用地址也使用 <code>3100</code>。<code>PORT</code> 须为 1–65535 的整数，无效时启动失败并报告配置错误。
-      </div>
     </section>
 
     <section id="deployment">
@@ -134,20 +131,15 @@
         <table>
           <thead><tr><th scope="col">环节</th><th scope="col">方案</th></tr></thead>
           <tbody>
-            <tr><th scope="row">本地开发</th><td>与 z-media-workflow 对齐 Node.js 22 和 pnpm 12.26.0。提交 <code>pnpm-lock.yaml</code>，使用 <code>pnpm install --frozen-lockfile</code> 安装，<code>pnpm start:dev</code> 启动。默认地址为 <code>http://localhost:3000</code>。</td></tr>
+            <tr><th scope="row">本地开发</th><td>与 z-media-workflow 对齐 Node.js 22 和 pnpm 12.26.0。提交 <code>pnpm-lock.yaml</code>，使用 <code>pnpm install --frozen-lockfile</code> 安装，<code>pnpm start:dev</code> 启动。访问地址为 <code>http://localhost:9000</code>。</td></tr>
             <tr><th scope="row">镜像构建</th><td>采用多阶段 Dockerfile。构建和运行阶段使用相同的 Node.js 22 Debian slim 基础镜像，为目标 Linux 架构安装 <code>better-sqlite3</code>。运行镜像包含编译产物、管理页面静态资源、数据库迁移和生产依赖，使用非 root 用户直接运行 NestJS 单进程。</td></tr>
-            <tr><th scope="row">构建验收与发布</th><td>GitHub Actions 构建 Linux amd64 镜像，镜像构建执行静态检查、编译和测试。容器验收覆盖默认端口、非 root 运行、持久卷写入、自定义端口及同网络访问。在 <code>master</code> 手动勾选发布后，验收通过的镜像以 <code>latest</code> 和提交 SHA 标签发布到 <code>jiuwusan/z-webhook</code>。生产 Compose 默认拉取 <code>latest</code>，可通过 <code>IMAGE_TAG</code> 固定到已发布的提交 SHA。</td></tr>
-            <tr><th scope="row">Compose 与数据卷</th><td>单服务 <code>z-webhook</code>，挂载持久卷到 <code>/app/data</code>，数据库位于 <code>/app/data/z-webhook.sqlite</code>。启动时完成迁移后才对外提供服务。健康检查调用容器内实际 <code>PORT</code> 上的 <code>/api/health</code>，并验证响应中的业务状态。</td></tr>
+            <tr><th scope="row">构建验收与发布</th><td>GitHub Actions 构建 Linux amd64 镜像，镜像构建执行静态检查、编译和测试。容器验收覆盖端口 <code>9000</code>、非 root 运行、数据卷持久化及同网络访问。在 <code>master</code> 手动勾选发布后，验收通过的镜像以 <code>latest</code> 和提交 SHA 标签发布到 <code>jiuwusan/z-webhook</code>。生产 Compose 默认拉取 <code>latest</code>，可通过 <code>IMAGE_TAG</code> 固定到已发布的提交 SHA。</td></tr>
+            <tr><th scope="row">Compose 与数据卷</th><td>单服务 <code>z-webhook</code>，挂载持久卷到 <code>/app/data</code>，数据库位于 <code>/app/data/z-webhook.sqlite</code>。启动时完成迁移后才对外提供服务。健康检查访问容器内 <code>9000</code> 端口的 <code>/api/health</code>，并验证响应中的业务状态。</td></tr>
             <tr><th scope="row">升级与回退</th><td>升级前取得一致的 SQLite 备份，部署新标签后检查服务和现有配置。回退时切回上一镜像标签；旧版本与新结构不兼容时，从升级前的备份恢复。</td></tr>
           </tbody>
         </table>
       </div>
-      <p>Compose 将同一个 <code>PORT</code> 值用于容器环境变量和端口映射。加入已有的 <code>wk</code> 网络后，其他容器默认通过 <code>http://z-webhook:3000</code> 访问。</p>
-      <pre>environment:
-  PORT: "${PORT:-3000}"
-ports:
-  - "${PORT:-3000}:${PORT:-3000}"</pre>
-      <p>现有 z-media-workflow 也发布到宿主机的 <code>3000</code>。两者部署在同一宿主机时，可给 z-webhook 注入 <code>PORT=3100</code>，并将调用地址设为 <code>http://z-webhook:3100</code>。</p>
+      <p>加入已有的 <code>wk</code> 网络后，其他容器通过 <code>http://z-webhook:9000</code> 访问。</p>
     </section>
 
     <section id="data">
@@ -334,7 +326,7 @@ Content-Type: application/json
         <li><code>POST /api/v1/notify</code> 拒绝渠道和投递模式参数（<code>1400</code>）；验证限流（<code>1429</code>）和飞书、钉钉签名。</li>
         <li>每次投递生成发送记录，可筛选、查看详情、重发失败记录；服务启动时及每小时清理超过保留期的记录。渠道测试和手动重发计入投递统计。</li>
         <li>日志与接口响应中不出现完整 Webhook token、签名密钥或 App Key。</li>
-        <li>开发和生产均验证默认监听 <code>3000</code>，Compose 映射为 <code>3000:3000</code>。部署于 <code>wk</code> 网络后，同网络项目默认通过 <code>http://z-webhook:3000/api/v1/notify</code> 调用；覆盖 <code>PORT</code> 后验证映射、健康检查和同网络调用均使用新端口。</li>
+        <li>开发和生产均验证固定监听 <code>9000</code>，Compose 映射为 <code>9000:9000</code>。部署于 <code>wk</code> 网络后，验证健康检查与 <code>http://z-webhook:9000/api/v1/notify</code> 的同网络调用。</li>
       </ul>
     </section>
 
@@ -344,12 +336,12 @@ Content-Type: application/json
         <table>
           <thead><tr><th scope="col">步骤</th><th scope="col">交付内容</th><th scope="col">本步验收</th></tr></thead>
           <tbody>
-            <tr><th scope="row">1. 工程骨架</th><td>NestJS 服务、<code>PORT</code> 监听配置、SQLite 数据源与初始迁移、同源页面和 API、<code>/api/health</code>、README</td><td><code>pnpm build</code>、<code>pnpm test</code> 通过；验证空库启动、重启，以及默认和自定义端口下的健康检查</td></tr>
+            <tr><th scope="row">1. 工程骨架</th><td>NestJS 服务、SQLite 数据源与初始迁移、同源页面和 API、<code>/api/health</code>、README</td><td><code>pnpm build</code>、<code>pnpm test</code> 通过，验证空库启动、重启及 <code>9000</code> 端口的健康检查</td></tr>
             <tr><th scope="row">2. 管理员与会话</th><td>初始化、登录、注销、内存会话、写请求头校验、登录限流；前端初始化 / 登录页与整体布局</td><td>单测覆盖鉴权与会话；浏览器验收初始化、登录、注销、会话失效跳转</td></tr>
             <tr><th scope="row">3. 通知渠道</th><td>渠道 CRUD、飞书 / 钉钉投递与签名（迁移自 z-media-workflow）、测试发送；渠道管理页</td><td>单测覆盖签名、超时、上游错误码；浏览器验收渠道增删改与测试发送</td></tr>
             <tr><th scope="row">4. 接入项目与通知接口</th><td>项目 CRUD、App Key 生成 / 重置、绑定渠道及优先级、两种投递模式、<code>/api/v1/notify</code>、只读 <code>/api/v1/channels</code>、限流及发送记录</td><td>浏览器验收渠道选择与排序；测试覆盖默认成功、失败后切换、全部发送、停用渠道、请求参数校验和限流</td></tr>
             <tr><th scope="row">5. 发送记录、概览与设置</th><td>记录筛选、详情、重发、过期清理；概览统计；系统设置与修改密码</td><td>浏览器验收三类页面；清理任务单测</td></tr>
-            <tr><th scope="row">6. 部署验证</th><td>多阶段 Node.js Dockerfile、Compose 端口映射与 <code>PORT</code> 注入、数据卷、健康检查、GitHub Actions 构建验收</td><td>验证目标架构镜像启动、默认和自定义端口映射、数据卷持久化、健康检查、同网络调用与版本回退</td></tr>
+            <tr><th scope="row">6. 部署验证</th><td>多阶段 Node.js Dockerfile、Compose 端口映射、数据卷、健康检查、GitHub Actions 构建验收</td><td>验证目标架构镜像启动、<code>9000:9000</code> 端口映射、数据卷持久化、健康检查、同网络调用与版本回退</td></tr>
             <tr><th scope="row">7. 项目接入</th><td>z-media-workflow 与 z-toolkits 配置通知服务、测试发送，统一通过 z-webhook 投递。</td><td>按各项目系统配置需求文档验收。</td></tr>
           </tbody>
         </table>

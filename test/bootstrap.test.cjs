@@ -8,15 +8,6 @@ const { test } = require('node:test');
 const { NestFactory } = require('@nestjs/core');
 const { DataSource } = require('typeorm');
 const { AppModule } = require('../dist/app.module');
-const { readPort } = require('../dist/util/config');
-
-test('PORT 默认是 3000，支持覆盖并拒绝无效端口', () => {
-  assert.equal(readPort(undefined), 3000);
-  assert.equal(readPort('3100'), 3100);
-  for (const value of ['', '0', '-1', '65536', '80.5', 'abc']) {
-    assert.throws(() => readPort(value), /PORT 必须是/);
-  }
-});
 
 test('空库启动后可访问健康检查，重启保留数据且各迁移只执行一次', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'z-webhook-'));

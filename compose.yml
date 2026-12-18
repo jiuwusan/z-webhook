@@ -7,9 +7,9 @@ services:
     restart: unless-stopped
     stop_grace_period: 20s
     environment:
-      PORT: "${PORT:-3000}"
+      PORT: 9000
     ports:
-      - "${PORT:-3000}:${PORT:-3000}"
+      - "9000:9000"
     volumes:
       - data:/app/data
     networks:

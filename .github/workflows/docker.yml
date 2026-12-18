@@ -46,23 +46,19 @@ jobs:
         id: network
         run: docker network create wk
 
-      - name: Verify default port and writable SQLite volume
-        env:
-          PORT: ''
+      - name: Verify port 9000 and writable SQLite volume
         run: |
           docker compose up -d --pull never --wait --wait-timeout 60
           docker compose exec -T --interactive=false z-webhook node -e 'if (process.getuid() === 0) process.exit(1)'
-          node scripts/smoke-container.mjs http://127.0.0.1:3000 initialize
+          node scripts/smoke-container.mjs http://127.0.0.1:9000 initialize
           docker compose down
 
-      - name: Verify injected port, network routing and volume persistence
-        env:
-          PORT: '3100'
+      - name: Verify network routing and volume persistence
         run: |
           docker compose up -d --pull never --wait --wait-timeout 60
-          node scripts/smoke-container.mjs http://127.0.0.1:3100 verify
+          node scripts/smoke-container.mjs http://127.0.0.1:9000 verify
           docker run --rm --pull never --network wk "$IMAGE:$IMAGE_TAG" \
-            node scripts/healthcheck.cjs http://z-webhook:3100/api/health
+            node scripts/healthcheck.cjs http://z-webhook:9000/api/health
 
       - name: Show container logs on failure
         if: failure() && steps.network.outcome == 'success'

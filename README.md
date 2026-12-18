@@ -11,11 +11,10 @@ pnpm install --frozen-lockfile
 pnpm start:dev
 ```
 
-首次访问 [首页](http://localhost:3000/) 时创建管理员，再用该账号登录。密码需为 8–128 位，包含字母和数字。服务通过 HttpOnly Cookie 维持 8 小时会话；重启后需要重新登录。来自同一来源地址的登录失败达到 5 次后锁定 10 分钟，登录成功清除失败次数。
+首次访问 [首页](http://localhost:9000/) 时创建管理员，再用该账号登录。密码需为 8–128 位，包含字母和数字。服务通过 HttpOnly Cookie 维持 8 小时会话；重启后需要重新登录。来自同一来源地址的登录失败达到 5 次后锁定 10 分钟，登录成功清除失败次数。
 
 | 环境变量 | 默认值 | 用途 |
 | --- | --- | --- |
-| `PORT` | `3000` | HTTP 监听端口，范围 1–65535。服务监听 `0.0.0.0`。 |
 | `DATABASE_PATH` | `data/z-webhook.sqlite` | SQLite 文件路径。相对路径以进程工作目录为基准，目录在启动时创建。 |
 | `AUTH_COOKIE_SECURE` | 生产环境和 HTTPS 请求启用 | `true` 强制开启 Secure Cookie，`false` 用于受控的 HTTP 调试。 |
 
@@ -99,7 +98,7 @@ pnpm start
 
 ## Docker 部署
 
-生产镜像为 `docker.io/jiuwusan/z-webhook`，Compose 默认拉取 `latest`。需要固定镜像时，可在 `.env` 中将 `IMAGE_TAG` 设置为已发布的提交 SHA。开发和生产的默认端口都是 `3000`。Compose 默认映射 `3000:3000`，设置 `PORT=3100` 会同步调整容器监听、宿主机映射及健康检查。
+生产镜像为 `docker.io/jiuwusan/z-webhook`，Compose 默认拉取 `latest`。需要固定镜像时，可在 `.env` 中将 `IMAGE_TAG` 设置为已发布的提交 SHA。开发和生产均固定监听 `0.0.0.0:9000`，Compose 固定映射 `9000:9000`。
 
 ```sh
 docker network inspect wk >/dev/null 2>&1 || docker network create wk
@@ -107,7 +106,7 @@ docker compose pull
 docker compose up -d --wait
 ```
 
-同一 `wk` 网络中的业务容器默认通过 `http://z-webhook:3000/api/v1/notify` 调用。若同一主机上的 z-media-workflow 已映射宿主机的 `3000`，可设置 `PORT=3100` 并同步更新业务调用地址。生产管理后台通过 HTTPS 访问，以便浏览器发送 Secure 会话 Cookie。
+同一 `wk` 网络中的业务容器通过 `http://z-webhook:9000/api/v1/notify` 调用。生产管理后台通过 HTTPS 访问，以便浏览器发送 Secure 会话 Cookie。
 
 SQLite 位于容器内的 `/app/data/z-webhook.sqlite`，由 Compose 命名数据卷持久化。替换镜像或重建容器时沿用同一 Compose 项目名和数据卷。常规停机使用 `docker compose down`，避免附加会删除数据卷的 `--volumes`。
 

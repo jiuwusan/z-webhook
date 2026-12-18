@@ -1,4 +1,4 @@
-const url = process.argv[2] ?? `http://127.0.0.1:${process.env.PORT ?? '3000'}/api/health`;
+const url = process.argv[2] ?? 'http://127.0.0.1:9000/api/health';
 
 async function check() {
   const response = await fetch(url, { signal: AbortSignal.timeout(4000) });
