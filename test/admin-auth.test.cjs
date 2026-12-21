@@ -8,18 +8,26 @@ const { test } = require('node:test');
 const { NestFactory } = require('@nestjs/core');
 const { DataSource } = require('typeorm');
 const { AppModule } = require('../dist/app.module');
-const { AdminSessions, sessionLifetime } = require('../dist/service/admin-sessions');
+const { databaseOptions } = require('../dist/database/database-options');
+const { AdminSessions, sessionLifetime, sessionRenewalWindow } = require('../dist/service/admin-sessions');
 
-test('会话过期后失效，连续五次登录失败锁定十分钟', (context) => {
+test('会话过期后失效，连续五次登录失败锁定十分钟', async (context) => {
+  const directory = await mkdtemp(join(tmpdir(), 'z-webhook-session-'));
+  const source = new DataSource(databaseOptions(join(directory, 'test.sqlite')));
+  context.after(async () => {
+    if (source.isInitialized) await source.destroy();
+    await rm(directory, { recursive: true, force: true });
+  });
+  await source.initialize();
   let now = Date.now();
   context.mock.method(Date, 'now', () => now);
-  const sessions = new AdminSessions();
+  const sessions = new AdminSessions(source);
   const first = sessions.create('admin');
   const second = sessions.create('admin', first);
-  assert.equal(sessions.user(first), undefined);
-  assert.deepEqual(sessions.user(second), { username: 'admin' });
+  assert.equal(sessions.authenticate(first, true), undefined);
+  assert.deepEqual(sessions.authenticate(second, true)?.user, { username: 'admin' });
   now += sessionLifetime;
-  assert.equal(sessions.user(second), undefined);
+  assert.equal(sessions.authenticate(second, true), undefined);
 
   for (let attempt = 0; attempt < 5; attempt++) sessions.beginLogin('127.0.0.1')(false);
   assert.throws(() => sessions.beginLogin('127.0.0.1'), { code: 1429 });
@@ -30,10 +38,12 @@ test('会话过期后失效，连续五次登录失败锁定十分钟', (context
   sessions.beginLogin('127.0.0.1')(true);
 });
 
-test('唯一管理员初始化、登录 Cookie、重启和退出通过真实 HTTP 验证', async () => {
+test('真实 HTTP 验证管理员初始化、并发续期、重启和退出', async (context) => {
   const directory = await mkdtemp(join(tmpdir(), 'z-webhook-auth-'));
   const previousPath = process.env.DATABASE_PATH;
   process.env.DATABASE_PATH = join(directory, 'db.sqlite');
+  let now = Date.now();
+  context.mock.method(Date, 'now', () => now);
 
   let app;
   let origin;
@@ -89,18 +99,33 @@ test('唯一管理员初始化、登录 Cookie、重启和退出通过真实 HTT
     assert.deepEqual(loggedIn.body.data, { username: credentials.username });
     assert.match(loggedIn.cookie, /HttpOnly/);
     assert.match(loggedIn.cookie, /SameSite=Strict/);
+    assert.match(loggedIn.cookie, /Max-Age=2592000/);
     const oldCookie = loggedIn.cookie.split(';')[0];
     const oldSession = { headers: { Cookie: oldCookie } };
     assert.deepEqual((await request('/auth/me', oldSession)).body.data, { username: credentials.username });
 
+    now += sessionLifetime - sessionRenewalWindow - 1;
+    const beforeWindow = await request('/auth/me', oldSession);
+    assert.equal(beforeWindow.body.code, 200);
+    assert.equal(beforeWindow.cookie, null);
+    now++;
+    const responses = await Promise.all(Array.from({ length: 8 }, () => request('/auth/me', oldSession)));
+    const winners = responses.filter(result => result.body.code === 200);
+    assert.equal(winners.length, 1);
+    assert.equal(responses.filter(result => result.body.code === 1410 && result.cookie === null).length, 7);
+    assert.match(winners[0].cookie, /Max-Age=2592000/);
+    const cookie = winners[0].cookie.split(';')[0];
+    assert.notEqual(cookie, oldCookie);
+    assert.equal((await request('/auth/logout', post({}, oldCookie))).body.code, 1410);
+
     await app.close();
     app = undefined;
     await start();
+    assert.equal((await request('/auth/me', oldSession)).body.code, 1410);
+    assert.deepEqual((await request('/auth/me', { headers: { Cookie: cookie } })).body.data, { username: credentials.username });
+    now += 30_001;
     assert.equal((await request('/auth/me', oldSession)).body.code, 1401);
-    const nextLogin = await request('/auth/login', post(credentials));
-    assert.equal(nextLogin.body.code, 200);
-    const cookie = nextLogin.cookie.split(';')[0];
-    assert.notEqual(cookie, oldCookie);
+    now += sessionLifetime - sessionRenewalWindow - 30_001;
     const loggedOut = await request('/auth/logout', post({}, cookie));
     assert.equal(loggedOut.body.code, 200);
     assert.match(loggedOut.cookie, /Expires=Thu, 01 Jan 1970/);

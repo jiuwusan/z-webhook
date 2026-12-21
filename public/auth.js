@@ -70,7 +70,7 @@ function showView(next, user) {
   username.focus();
 }
 
-async function callApi(path, method = 'GET', data) {
+async function fetchApi(path, method, data) {
   const options = { method, cache: 'no-store', credentials: 'same-origin' };
   if (method !== 'GET') {
     options.headers = { 'X-Webhook-Request': '1', 'Content-Type': 'application/json' };
@@ -79,6 +79,17 @@ async function callApi(path, method = 'GET', data) {
   const response = await fetch(path, options);
   if (!response.ok) throw new Error('无法连接服务，请稍后重试');
   return response.json();
+}
+
+async function callApi(path, method = 'GET', data) {
+  let result = await fetchApi(path, method, data);
+  // 旧 Cookie 并发请求在进入业务处理前被拒绝，等待换发响应后重试。
+  for (const delay of [50, 150, 350, 750, 1500]) {
+    if (result.code !== 1410) break;
+    await new Promise(resolve => setTimeout(resolve, delay));
+    result = await fetchApi(path, method, data);
+  }
+  return result;
 }
 
 async function callAdminApi(path, method = 'GET', data) {

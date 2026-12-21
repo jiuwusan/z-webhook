@@ -53,11 +53,13 @@ export class AdminAuthService {
   /** 校验同一版本的管理员凭据后签发会话。 */
   async login({ username, password }: AdminCredentials, source: string, previousToken: string | undefined) {
     const admin = await this.verify(password, source, username);
-    const current = sqliteConnection(this.database)
-      .prepare("SELECT name FROM system_configs WHERE name = ? AND json_extract(value, '$.passwordHash') = ?")
-      .get(adminConfig, admin.passwordHash);
-    if (!current) throw new ApiError(2401, '账号或密码错误');
-    return { username: admin.username, token: this.sessions.create(admin.username, previousToken) };
+    const db = sqliteConnection(this.database);
+    return db.transaction(() => {
+      const current = db.prepare("SELECT name FROM system_configs WHERE name = ? AND json_extract(value, '$.passwordHash') = ?")
+        .get(adminConfig, admin.passwordHash);
+      if (!current) throw new ApiError(2401, '账号或密码错误');
+      return { username: admin.username, token: this.sessions.create(admin.username, previousToken) };
+    }).immediate();
   }
 
   /** 确认当前密码，再原子更新凭据并撤销会话。 */
@@ -65,12 +67,15 @@ export class AdminAuthService {
     if (current === next) throw new ApiError(1400, '新密码须与当前密码不同');
     const admin = await this.verify(current, source);
     const replacement = await makeAdmin(admin.username, next);
-    const changed = sqliteConnection(this.database).prepare(`
-      UPDATE system_configs SET value = ?, updated_at = CURRENT_TIMESTAMP
-      WHERE name = ? AND json_extract(value, '$.passwordHash') = ?
-    `).run(JSON.stringify(replacement), adminConfig, admin.passwordHash);
-    if (!changed.changes) throw new ApiError(1409, '管理员密码已变更，请重新登录');
-    this.sessions.revokeAll();
+    const db = sqliteConnection(this.database);
+    db.transaction(() => {
+      const changed = db.prepare(`
+        UPDATE system_configs SET value = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE name = ? AND json_extract(value, '$.passwordHash') = ?
+      `).run(JSON.stringify(replacement), adminConfig, admin.passwordHash);
+      if (!changed.changes) throw new ApiError(1409, '管理员密码已变更，请重新登录');
+      this.sessions.revokeAll();
+    }).immediate();
   }
 
   private async verify(password: string, source: string, username?: string): Promise<StoredAdmin> {

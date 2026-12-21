@@ -1,7 +1,8 @@
 import { Body, Controller, Get, Header, HttpCode, Post, Put, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AdminAuthService } from '../service/admin-auth.service';
-import { AdminGuard } from '../middleware/admin.guard';
+import { AdminGuard, SkipSessionRenewal } from '../middleware/admin.guard';
+import type { AdminRequest } from '../middleware/admin.guard';
 import { AdminSessions, sessionLifetime } from '../service/admin-sessions';
 import { ApiError } from '../util/api-error';
 import { readCredentials, readToken, requireWriteHeader, sessionCookie, sessionCookieOptions } from '../util/auth-request';
@@ -44,6 +45,7 @@ export class AdminAuthController {
   /** 修改密码后撤销旧会话并清除当前浏览器 Cookie。 */
   @Put('auth/password')
   @UseGuards(AdminGuard)
+  @SkipSessionRenewal(true)
   @Header('Cache-Control', 'no-store')
   async changePassword(
     @Req() request: Request,
@@ -64,11 +66,10 @@ export class AdminAuthController {
 
   /** 返回当前会话的管理员身份。 */
   @Get('auth/me')
+  @UseGuards(AdminGuard)
   @Header('Cache-Control', 'no-store')
-  me(@Req() request: Request) {
-    const user = this.sessions.user(readToken(request));
-    if (!user) throw new ApiError(1401, '请先登录');
-    return { code: 200, message: '成功', data: user };
+  me(@Req() request: AdminRequest) {
+    return { code: 200, message: '成功', data: request.admin };
   }
 
   /** 作废会话并在浏览器中清除 Cookie。 */
