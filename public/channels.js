@@ -9,7 +9,7 @@ let deleteConfirmed = false;
 let listVersion = 0;
 
 function channelApi(path = '', method = 'GET', data) {
-  return callAdminApi('/api/channels' + path, method, data);
+  return callAdminApi('api/channels' + path, method, data);
 }
 
 function channelCard(channel) {

@@ -11,7 +11,7 @@ let selectedChannelIds = [];
 let pendingProjectAction;
 
 function projectApi(path = '', method = 'GET', body) {
-  return callAdminApi('/api/apps' + path, method, body);
+  return callAdminApi('api/apps' + path, method, body);
 }
 
 function projectCard(project) {

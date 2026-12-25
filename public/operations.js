@@ -37,7 +37,7 @@ async function loadOverview() {
   const version = ++overviewVersion;
   showMessage('overview-error', '');
   try {
-    const result = await callAdminApi('/api/overview');
+    const result = await callAdminApi('api/overview');
     if (version !== overviewVersion) return;
     if (result.code !== 200) throw new Error(result.message);
     const data = result.data;
@@ -63,7 +63,7 @@ function setFilterOptions(id, items, label) {
 
 async function loadLogOptions() {
   try {
-    const [projects, channels] = await Promise.all([callAdminApi('/api/apps'), callAdminApi('/api/channels')]);
+    const [projects, channels] = await Promise.all([callAdminApi('api/apps'), callAdminApi('api/channels')]);
     if (view !== 'dashboard') return;
     if (projects.code === 200) setFilterOptions('log-project', projects.data, '全部项目');
     if (channels.code === 200) setFilterOptions('log-channel', channels.data, '全部渠道');
@@ -95,7 +95,7 @@ async function loadLogs(page = 1) {
   const params = new URLSearchParams(logQuery);
   params.set('page', String(page));
   try {
-    const result = await callAdminApi('/api/logs?' + params.toString());
+    const result = await callAdminApi('api/logs?' + params.toString());
     if (version !== logVersion) return;
     if (result.code !== 200) throw new Error(result.message);
     const { items, total, pageSize } = result.data;
@@ -131,7 +131,7 @@ async function openLogDetail(id) {
   showMessage('log-detail-message', '正在加载详情…');
   if (!logDetail.open) logDetail.showModal();
   try {
-    const result = await callAdminApi('/api/logs/' + id);
+    const result = await callAdminApi('api/logs/' + id);
     if (version !== detailVersion || !logDetail.open) return;
     if (result.code !== 200) throw new Error(result.message);
     activeDetail = result.data;
@@ -168,7 +168,7 @@ element('send-retry').addEventListener('click', async () => {
   setDialogBusy(resendDialog, true);
   setFeedback('resend-feedback', '正在发送…');
   try {
-    const result = await callAdminApi('/api/logs/' + record.id + '/resend', 'POST', { requestId: record.requestId });
+    const result = await callAdminApi('api/logs/' + record.id + '/resend', 'POST', { requestId: record.requestId });
     if (!resendDialog.open) return;
     if (result.code !== 200) throw new Error(result.message);
     button.hidden = true;
@@ -188,7 +188,7 @@ async function loadSettings() {
   element('save-settings').disabled = true;
   setFeedback('settings-feedback', '');
   try {
-    const result = await callAdminApi('/api/settings');
+    const result = await callAdminApi('api/settings');
     if (version !== settingsVersion) return;
     if (result.code !== 200) throw new Error(result.message);
     element('retention-days').value = result.data.retentionDays;
@@ -207,7 +207,7 @@ element('settings-form').addEventListener('submit', async (event) => {
   submitSettings.disabled = true;
   setFeedback('settings-feedback', '');
   try {
-    const result = await callAdminApi('/api/settings', 'PUT', {
+    const result = await callAdminApi('api/settings', 'PUT', {
       retentionDays: element('retention-days').valueAsNumber,
       requestsPerMinute: element('requests-per-minute').valueAsNumber,
       messagePrefix: element('message-prefix').value,
@@ -229,7 +229,7 @@ element('password-form').addEventListener('submit', async (event) => {
   submitPassword.disabled = true;
   showMessage('password-feedback', '');
   try {
-    const result = await callAdminApi('/api/auth/password', 'PUT', {
+    const result = await callAdminApi('api/auth/password', 'PUT', {
       currentPassword: element('current-password').value,
       newPassword: element('new-password').value,
     });

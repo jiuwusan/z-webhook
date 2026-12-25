@@ -113,6 +113,24 @@ docker compose up -d --wait
 
 同一 `wk` 网络中的业务容器通过 `http://z-webhook:9000/api/v1/notify` 调用。生产管理后台通过 HTTPS 访问，以便浏览器发送 Secure 会话 Cookie。
 
+管理页面与静态资源均使用相对路径，同一镜像无需重新构建即可通过 Nginx 反向代理到任意非根路径（如 `/webhook/`），同时保留容器内根路径供同网容器直连。Nginx 需对无尾斜杠入口做跳转、通过 `proxy_pass` 末尾 `/` 剥离前缀，并使用 `proxy_cookie_path` 重写会话 Cookie 路径：
+
+```nginx
+location = /webhook {
+    return 301 /webhook/;
+}
+
+location ^~ /webhook/ {
+    proxy_pass http://127.0.0.1:9000/;
+    proxy_cookie_path /api /webhook/api;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
 使用 HTTPS 访问时，可以从 Android Chrome 的菜单安装应用，或在 iOS Safari 的分享菜单中选择「添加到主屏幕」。内网 IP 通过 HTTP 访问时，Android Chrome 可能只提供网页快捷方式。
 
 SQLite 位于容器内的 `/app/data/z-webhook.sqlite`，由 Compose 命名数据卷持久化。替换镜像或重建容器时沿用同一 Compose 项目名和数据卷。常规停机使用 `docker compose down`，避免附加会删除数据卷的 `--volumes`。

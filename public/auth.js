@@ -76,7 +76,8 @@ async function fetchApi(path, method, data) {
     options.headers = { 'X-Webhook-Request': '1', 'Content-Type': 'application/json' };
     options.body = JSON.stringify(data ?? {});
   }
-  const response = await fetch(path, options);
+  const target = path.replace(/^\/+/, '');
+  const response = await fetch(target, options);
   if (!response.ok) throw new Error('无法连接服务，请稍后重试');
   return response.json();
 }
@@ -106,13 +107,13 @@ async function loadPage() {
   element('retry').hidden = true;
   element('loading-message').textContent = '正在检查登录状态…';
   try {
-    const status = await callApi('/api/setup/status');
+    const status = await callApi('api/setup/status');
     if (status.code !== 200) throw new Error(status.message);
     if (!status.data.initialized) {
       showView('setup');
       return;
     }
-    const session = await callApi('/api/auth/me');
+    const session = await callApi('api/auth/me');
     if (session.code === 200) showView('dashboard', session.data);
     else if (session.code === 1401) showView('login');
     else throw new Error(session.message);
@@ -128,7 +129,7 @@ form.addEventListener('submit', async (event) => {
   showMessage('form-error', '');
   submit.disabled = true;
   try {
-    const result = await callApi(setup ? '/api/setup/admin' : '/api/auth/login', 'POST', {
+    const result = await callApi(setup ? 'api/setup/admin' : 'api/auth/login', 'POST', {
       username: username.value,
       password: password.value,
     });
@@ -152,7 +153,7 @@ logout.addEventListener('click', async () => {
   logout.disabled = true;
   showMessage('dashboard-error', '');
   try {
-    const result = await callApi('/api/auth/logout', 'POST');
+    const result = await callApi('api/auth/logout', 'POST');
     if (result.code !== 200) throw new Error(result.message);
     showView('login');
   } catch {
@@ -166,7 +167,7 @@ async function refreshSession() {
   if (view !== 'dashboard' || checkingSession) return;
   checkingSession = true;
   try {
-    const result = await callApi('/api/auth/me');
+    const result = await callApi('api/auth/me');
     if (view === 'dashboard' && result.code === 1401) {
       showView('login');
       showMessage('form-error', '会话已失效，请重新登录。');
